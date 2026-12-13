@@ -737,10 +737,10 @@ fn ptp(tv: Tv) -> [Cell; 3] {
     let first = ptp_run(&tv, &host, &key, 0, since);
     // Accepting the preferred PTP timing does not prove that NTP is refused.
     assert!(
-        !host.events_since(&key, since).iter().any(|event| matches!(
-            event,
-            SpeakerEvent::TimingRemembered(_)
-        )),
+        !host
+            .events_since(&key, since)
+            .iter()
+            .any(|event| matches!(event, SpeakerEvent::TimingRemembered(_))),
         "PTP-first success must not create a PTP-only timing entry"
     );
 
