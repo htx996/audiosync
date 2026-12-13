@@ -1332,6 +1332,13 @@ struct UIStrings {
     var unmuteMaster: String { localized("unmuteMaster", "Unmute Master Volume") }
     var openApp: String { localized("openApp", "Open AudioSync") }
     var quitApp: String { localized("quitApp", "Quit AudioSync") }
+    var uninstallTitle: String { localized("uninstallTitle", "Uninstall") }
+    var uninstallApp: String { localized("uninstallApp", "Uninstall AudioSync…") }
+    var uninstallConfirm: String { localized("uninstallConfirm", "Move this copy of AudioSync and its local data to the Trash, remove the login item and reset preferences? Other copies with the same bundle identifier share these settings and pairings. Other players and their caches will not be changed. macOS privacy permissions may need to be reset in System Settings.") }
+    var uninstallProceed: String { localized("uninstallProceed", "Uninstall") }
+    var uninstallInstallFirst: String { localized("uninstallInstallFirst", "Uninstall is available for an installed AudioSync.app, not a mounted disk image or development build. Quit and remove the copy manually if needed.") }
+    var uninstallFailed: String { localized("uninstallFailed", "Some uninstall steps failed. AudioSync will quit. Review the remaining items below.") }
+    var uninstallLoginFailed: String { localized("uninstallLoginFailed", "Could not unregister the login item. Remove AudioSync in System Settings > General > Login Items.") }
     /// The menu bar panel's short Quit, next to Open AudioSync.
     var quitShort: String { localized("quitShort", "Quit") }
     var equalizer: String { localized("equalizer", "Equalizer") }

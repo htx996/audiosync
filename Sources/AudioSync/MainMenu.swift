@@ -26,6 +26,7 @@ enum MainMenu {
                          [.command, .option]))
         app.addItem(item(t.menuShowAll, #selector(NSApplication.unhideAllApplications(_:))))
         app.addItem(.separator())
+        app.addItem(item(t.uninstallApp, #selector(AppDelegate.uninstallAudioSync(_:))))
         app.addItem(item(t.quitApp, #selector(NSApplication.terminate(_:)), "q"))
 
         // Text fields (the sync delay) need the standard editing commands.

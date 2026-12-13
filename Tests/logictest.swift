@@ -2327,6 +2327,11 @@ do {
     check(NowPlayingMonitor.youkuArtworkNames("疾风劲草 第9集") == ["疾风劲草 第9集", "疾风劲草"]
             && NowPlayingMonitor.youkuArtworkNames("../secret").isEmpty,
           "youku: local artwork prefers the exact episode, falls back to series, and rejects path separators")
+    check(VideoArtworkProvider.matches(URL(fileURLWithPath: "/cache/疾风劲草.jpg"), title: "疾风劲草")
+            && !VideoArtworkProvider.matches(URL(fileURLWithPath: "/cache/疾风劲草2.jpg"), title: "疾风劲草")
+            && !VideoArtworkProvider.matches(URL(fileURLWithPath: "/cache/疾风劲草.json"), title: "疾风劲草")
+            && VideoArtworkProvider.cacheRoots(bundleID: "../other", home: URL(fileURLWithPath: "/test")).isEmpty,
+          "video artwork: exact titles and image types only; reject bundle path traversal")
     let pausedSong = NowPlayingMonitor.Track(bundleID: spotify, appName: "Spotify", title: "Song", artist: "Band",
                                              album: "Record", isPlaying: false, artwork: nil)
     let scriptedCases: [(NowPlayingMonitor.Track?, [NowPlayingMonitor.Track], String?)] = [

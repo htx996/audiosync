@@ -840,6 +840,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         appModel.dropDelayDrafts()
         safetyNetTimer?.invalidate()
         dueTimer?.invalidate()
+        systemVolumeFollowTimer?.invalidate()
+        systemVolumeFollowTimer = nil
+        systemVolumeSample = nil
         // Nothing needs to reach the views any more.
         localNetworkProbe.onChange = { _ in }
         stopEngine(.quitting)

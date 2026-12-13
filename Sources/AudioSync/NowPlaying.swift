@@ -501,6 +501,7 @@ final class NowPlayingMonitor {
     private let adapterSends = DispatchQueue(label: "io.github.yassersutojoyo.audiosync.nowplaying.adapter")
     private var adapterArt = NowPlayingAdapter.ArtTries()
     private var youkuArtwork: (url: URL, modified: Date?, image: NSImage)?
+    private var videoArtworkProvider = VideoArtworkProvider()
     private var artworkCache = ArtCache<NSImage>()      // "bundleID|title|album" or cover URL → image
     private var aheadOf: String?                         // the song whose next covers were read
     private var artRead = ArtRead()
@@ -913,8 +914,10 @@ final class NowPlayingMonitor {
         }
         // Multiple different video windows are ambiguous; show no guessed item.
         guard Set(titles).count == 1, let title = titles.first else { return nil }
-        let picture = localYoukuArtwork(title: title)
-        artLog("Now Playing Youku: \(title), \(picture == nil ? "no local cover" : "local cover found")")
+        let names = Self.youkuArtworkNames(title)
+        let picture = videoArtworkProvider.image(bundleID: Self.youkuBundleID, titles: names)
+            ?? localYoukuArtwork(title: title)
+        artLog("Now Playing Youku: \(title), \(picture == nil ? "no matching cover" : "cover found")")
         return Track(bundleID: Self.youkuBundleID, appName: "优酷", title: title, artist: "优酷",
                      album: "", isPlaying: true, artwork: picture, songID: title, commands: [])
     }

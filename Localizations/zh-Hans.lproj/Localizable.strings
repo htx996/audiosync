@@ -186,6 +186,13 @@
 "unmuteMaster" = "取消主音量静音";
 "openApp" = "打开 AudioSync";
 "quitApp" = "退出 AudioSync";
+"uninstallTitle" = "卸载";
+"uninstallApp" = "卸载 AudioSync…";
+"uninstallConfirm" = "将此 AudioSync 应用及其本地数据移至废纸篓，移除登录项并重置偏好设置？使用相同应用标识的原版和其他副本共用设置及配对记录。不会修改其他播放器及其缓存。macOS 隐私权限可能需要在系统设置中手动撤销。";
+"uninstallProceed" = "卸载";
+"uninstallInstallFirst" = "仅支持卸载已经安装的 AudioSync.app，不支持从磁盘映像或开发构建直接卸载。必要时请退出并手动移除。";
+"uninstallFailed" = "部分卸载步骤未完成，AudioSync 将退出。请检查下方剩余项目。";
+"uninstallLoginFailed" = "无法注销登录项，请在系统设置 → 通用 → 登录项中移除 AudioSync。";
 "quitShort" = "退出";
 "equalizer" = "均衡器";
 "zones" = "区域";

@@ -483,6 +483,7 @@ extension AppDelegate {
         a.setAppearance = { [weak self] choice in self?.setAppearance(choice) }
         a.transport = { [weak self] command in self?.sendTransport(command) }
         a.quit = { NSApp.terminate(nil) }
+        a.uninstall = { [weak self] in self?.uninstallAudioSync(nil) }
         a.retryAirPlay = { [weak self] in
             self?.retryNativeAirPlay()
             self?.pushModel()

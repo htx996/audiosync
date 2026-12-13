@@ -252,6 +252,13 @@ struct SettingsView: View {
                         .layarKey(t.setupMenu)
                 }
             }
+            SettingsBox(title: t.uninstallTitle) {
+                SettingsRow {
+                    Button(t.uninstallApp, role: .destructive) { model.actions.uninstall() }
+                        .buttonStyle(HouseButtonStyle())
+                        .layarKey(t.uninstallApp)
+                }
+            }
         }
         .padding(20)
         .frame(width: Self.width, alignment: .leading)
