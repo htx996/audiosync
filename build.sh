@@ -139,6 +139,7 @@ third_party="$resources/ThirdParty"
 rm -rf -- "$APP"
 mkdir -p "$contents/MacOS" "$third_party/licenses"
 cp Info.plist "$contents/Info.plist"
+cp -R Localizations/zh-Hans.lproj "$resources/"
 if [ "$release" = 1 ]; then
   # Only the built copy: the source Info.plist stays without the flag, so dev
   # and CI builds never check for updates.

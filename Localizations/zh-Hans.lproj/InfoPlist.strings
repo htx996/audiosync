@@ -1,0 +1,4 @@
+"NSAppleEventsUsageDescription" = "AudioSync 读取 Spotify 和音乐 App 的当前曲目与播放控制，并将曲目信息发送至带屏幕的 AirPlay 扬声器。";
+"NSAudioCaptureUsageDescription" = "AudioSync 捕获你选择的音频来源，以便在本地和 AirPlay 扬声器上同步播放。";
+"NSLocalNetworkUsageDescription" = "AudioSync 查找并连接本地网络中的 AirPlay 和 Google Cast 扬声器，并在开启网页遥控后允许同一网络的手机进行控制。";
+"NSMicrophoneUsageDescription" = "AudioSync 在选择输入设备或校准扬声器延迟时使用麦克风。校准录音仅保存在内存中，不会保存或发送。";

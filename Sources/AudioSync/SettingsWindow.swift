@@ -166,6 +166,7 @@ struct SettingsView: View {
     /// Line Tools toolchain ships without SwiftUI's macro plugins.
     @StateObject private var minutes = MinutesDraft()
     @FocusState private var minutesFocused: Bool
+    @AppStorage("AudioSyncLanguage") private var language = "system"
 
     var body: some View {
         // Unlike a flexible frame, it reports the content's own height when measured unbounded.
@@ -190,6 +191,21 @@ struct SettingsView: View {
                     .fixedSize()
                     .layarKey(t.appearance + ", " + t.appearanceName(model.appearance))
                 }
+                Divider()
+                SettingsRow {
+                    Text(t.languageTitle)
+                    Spacer(minLength: 12)
+                    Picker(t.languageTitle, selection: $language) {
+                        Text(t.languageSystem).tag("system")
+                        Text("简体中文").tag("zh-Hans")
+                        Text("English").tag("en")
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
+                Text(t.languageRestart)
+                    .font(.caption)
+                    .foregroundStyle(Brand.secondaryText)
                 Divider()
                 SwitchRow(title: t.launchAtLogin, isOn: Binding(get: { model.launchAtLogin },
                                                                 set: { model.actions.setLaunchAtLogin($0) }))

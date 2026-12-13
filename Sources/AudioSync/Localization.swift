@@ -4,11 +4,9 @@ import CAudioSyncCore
 /// Every user-facing string in one place, so a translation can be added later
 /// without hunting through view code.
 ///
-/// Language decision: English only for now, as plain Swift strings. When a
-/// second language is added, move these to a String Catalog
-/// (`Localizable.xcstrings`) behind the same properties and functions, so the
-/// call sites stay unchanged. The `NS…UsageDescription` strings in Info.plist
-/// are localized by the system through `InfoPlist.strings`, not here.
+/// Fork localization: English is the fallback and zh-Hans resources are
+/// bundled for the macOS app. Dynamic messages not yet translated stay in English.
+/// System permission descriptions use InfoPlist.strings.
 ///
 /// Engine code never builds user-facing text: it reports typed reasons
 /// (`SourceCapture.CaptureError`, `AirPlayPairing.Reason`) that are mapped
@@ -24,6 +22,23 @@ struct RowStatus: Equatable {
 
 struct UIStrings {
 
+    // A restart applies the selected language consistently to all windows and menus.
+    private static let chineseBundle: Bundle? = {
+        let selection = UserDefaults.standard.string(forKey: "AudioSyncLanguage") ?? "system"
+        let language = Locale.preferredLanguages.first ?? "en"
+        let simplified = language.hasPrefix("zh-Hans") || language.hasPrefix("zh-CN") || language.hasPrefix("zh-SG")
+        guard selection == "zh-Hans" || (selection == "system" && simplified),
+              let path = Bundle.main.path(forResource: "zh-Hans", ofType: "lproj") else { return nil }
+        return Bundle(path: path)
+    }()
+    var isSimplifiedChinese: Bool { Self.chineseBundle != nil }
+    private func localized(_ key: String, _ english: String) -> String {
+        Self.chineseBundle?.localizedString(forKey: key, value: english, table: nil) ?? english
+    }
+    var languageTitle: String { localized("languageTitle", "Language") }
+    var languageRestart: String { localized("languageRestart", "Quit and reopen AudioSync to apply the language.") }
+    var languageSystem: String { localized("languageSystem", "Match System") }
+
     /// How numbers such as percentages are written: the user's locale (the
     /// logic suite fixes one).
     var locale = Locale.autoupdatingCurrent
@@ -35,54 +50,54 @@ struct UIStrings {
 
     let appName = "AudioSync"
     let mainWindowTitle = "AudioSync"
-    let streamingSwitch = "Streaming"
-    let turnOn = "Turn On"
-    let turnOff = "Turn Off"
-    let on = "On"
-    let off = "Off"
+    var streamingSwitch: String { localized("streamingSwitch", "Streaming") }
+    var turnOn: String { localized("turnOn", "Turn On") }
+    var turnOff: String { localized("turnOff", "Turn Off") }
+    var on: String { localized("on", "On") }
+    var off: String { localized("off", "Off") }
     /// A speaker's accessibility value while it waits for streaming to start.
-    let willPlay = "Will play"
+    var willPlay: String { localized("willPlay", "Will play") }
     /// Tooltip on a speaker that waits for streaming to start.
-    let willPlayHelp = "Plays when streaming starts. Click to start streaming."
-    let statusOff = "Off"
-    let retry = "Retry"
-    let retryAirPlayHelp = "Start AirPlay again"
+    var willPlayHelp: String { localized("willPlayHelp", "Plays when streaming starts. Click to start streaming.") }
+    var statusOff: String { localized("statusOff", "Off") }
+    var retry: String { localized("retry", "Retry") }
+    var retryAirPlayHelp: String { localized("retryAirPlayHelp", "Start AirPlay again") }
     /// AudioSync's own AirPlay sender stopped after an internal error; shown
     /// in place of the AirPlay speakers, with Retry.
-    let nativeAirPlayFailed = "AirPlay stopped after an internal error. Click Retry to start it again. If it keeps happening, restart AudioSync."
-    let alertOK = "OK"
-    let guideTitle = "AudioSync Guide"
-    let refreshDevices = "Refresh Devices"
-    let showVirtualDevices = "Show Virtual Devices"
-    let volumeKeys = "Volume Keys Control AudioSync"
-    let volumeKeysOn = "While streaming is on, the volume keys change AudioSync's master volume."
-    let volumeKeysOff = "When this is off, they change the Mac's volume as usual."
-    let volumeKeysNeedAccess = "The keys stay with macOS until AudioSync has Accessibility access."
+    var nativeAirPlayFailed: String { localized("nativeAirPlayFailed", "AirPlay stopped after an internal error. Click Retry to start it again. If it keeps happening, restart AudioSync.") }
+    var alertOK: String { localized("alertOK", "OK") }
+    var guideTitle: String { localized("guideTitle", "AudioSync Guide") }
+    var refreshDevices: String { localized("refreshDevices", "Refresh Devices") }
+    var showVirtualDevices: String { localized("showVirtualDevices", "Show Virtual Devices") }
+    var volumeKeys: String { localized("volumeKeys", "Volume Keys Control AudioSync") }
+    var volumeKeysOn: String { localized("volumeKeysOn", "While streaming is on, the volume keys change AudioSync's master volume.") }
+    var volumeKeysOff: String { localized("volumeKeysOff", "When this is off, they change the Mac's volume as usual.") }
+    var volumeKeysNeedAccess: String { localized("volumeKeysNeedAccess", "The keys stay with macOS until AudioSync has Accessibility access.") }
     /// The label of the level pop-up a volume key shows.
-    let volumePopupName = "AudioSync master volume"
+    var volumePopupName: String { localized("volumePopupName", "AudioSync master volume") }
     func volumePopupLevel(_ level: Double) -> String { "\(Int(level.rounded()))%" }
-    let appearance = "Appearance"
+    var appearance: String { localized("appearance", "Appearance") }
     func appearanceName(_ choice: AppAppearance) -> String {
         switch choice {
-        case .system: return "Match System"
-        case .light: return "Light"
-        case .dark: return "Dark"
+        case .system: return localized("appearanceSystem", "Match System")
+        case .light: return localized("appearanceLight", "Light")
+        case .dark: return localized("appearanceDark", "Dark")
         }
     }
-    let masterVolumeTitle = "Master Volume"
-    let moreOptions = "Options"
+    var masterVolumeTitle: String { localized("masterVolumeTitle", "Master Volume") }
+    var moreOptions: String { localized("moreOptions", "Options") }
     /// VoiceOver hint of the gear, a plain button that opens an AppKit menu.
-    let moreOptionsHint = "Opens a menu of options"
-    let dismissNotice = "Dismiss Notice"
+    var moreOptionsHint: String { localized("moreOptionsHint", "Opens a menu of options") }
+    var dismissNotice: String { localized("dismissNotice", "Dismiss Notice") }
     /// VoiceOver name of a notice's close button: several notices can show at once.
     func dismissNotice(_ title: String) -> String { "Dismiss: \(title)" }
     /// A notice's `shortName`: Windows' words for the same notice, with the
     /// Mac's names for its settings.
-    let noSpeakerNoticeName = "no speaker on"
+    var noSpeakerNoticeName: String { localized("noSpeakerNoticeName", "no speaker on") }
     func sourceQuitNoticeName(_ app: String) -> String { "\(app) quit" }
     func switchFailedNoticeName(_ new: String) -> String { "\(new) didn't start" }
-    let microphoneNoticeName = "microphone access blocked"
-    let waitingForAudioNoticeName = "waiting for audio"
+    var microphoneNoticeName: String { localized("microphoneNoticeName", "microphone access blocked") }
+    var waitingForAudioNoticeName: String { localized("waitingForAudioNoticeName", "waiting for audio") }
     func speakerFailedNoticeName(_ speaker: String) -> String { "\(speaker) didn't start, turned off" }
     func speakerLostNoticeName(_ speaker: String) -> String { "\(speaker) disconnected" }
     func speakerBusyNoticeName(_ speaker: String) -> String { "\(speaker) in use" }
@@ -90,17 +105,17 @@ struct UIStrings {
     func pairFirstNoticeName(_ speaker: String) -> String { "\(speaker) stayed off" }
     /// An AirPlay or Google Cast speaker that is off.
     func cantPlayNoticeName(_ speaker: String) -> String { "\(speaker) can't play" }
-    let airPlayStoppedNoticeName = "AirPlay stopped"
-    let ptpPortsNoticeName = "PTP ports in use"
-    let pairingsNotSavedNoticeName = "pairings not saved"
-    let pairingsIgnoredNoticeName = "pairings reset"
+    var airPlayStoppedNoticeName: String { localized("airPlayStoppedNoticeName", "AirPlay stopped") }
+    var ptpPortsNoticeName: String { localized("ptpPortsNoticeName", "PTP ports in use") }
+    var pairingsNotSavedNoticeName: String { localized("pairingsNotSavedNoticeName", "pairings not saved") }
+    var pairingsIgnoredNoticeName: String { localized("pairingsIgnoredNoticeName", "pairings reset") }
     func airPlayAheadNoticeName(_ castSpeaker: String) -> String { "AirPlay ahead of \(castSpeaker)" }
-    let groupsBecameZonesNoticeName = "groups became zones"
-    let presetLeftOffNoticeName = "some speakers stayed off"
+    var groupsBecameZonesNoticeName: String { localized("groupsBecameZonesNoticeName", "groups became zones") }
+    var presetLeftOffNoticeName: String { localized("presetLeftOffNoticeName", "some speakers stayed off") }
     func launchAtLoginNoticeName(turningOn on: Bool) -> String {
         on ? "launch at login failed" : "launch at login still on"
     }
-    let loginItemOffNoticeName = "login item turned off"
+    var loginItemOffNoticeName: String { localized("loginItemOffNoticeName", "login item turned off") }
     /// `streamingStartMessage(for:input:)`'s; `input` names the input device.
     /// Nil where Windows has no such notice.
     func streamingStartNoticeName(for error: Error, input: String) -> String? {
@@ -124,24 +139,24 @@ struct UIStrings {
         default: return "capture stopped"
         }
     }
-    private let captureFailedNoticeName = "capture didn't start"
-    let dismissAllNotices = "Dismiss All"
-    let previousTrack = "Previous Track"
-    let nextTrack = "Next Track"
-    let shuffle = "Shuffle"
-    let repeatMode = "Repeat"
+    private var captureFailedNoticeName: String { localized("captureFailedNoticeName", "capture didn't start") }
+    var dismissAllNotices: String { localized("dismissAllNotices", "Dismiss All") }
+    var previousTrack: String { localized("previousTrack", "Previous Track") }
+    var nextTrack: String { localized("nextTrack", "Next Track") }
+    var shuffle: String { localized("shuffle", "Shuffle") }
+    var repeatMode: String { localized("repeatMode", "Repeat") }
     /// The repeat button's state when it repeats the one song.
-    let repeatOne = "One"
-    let play = "Play"
-    let pause = "Pause"
+    var repeatOne: String { localized("repeatOne", "One") }
+    var play: String { localized("play", "Play") }
+    var pause: String { localized("pause", "Pause") }
     /// What AirPlay speakers with a screen, such as a TV, show while AudioSync
     /// doesn't know what is playing: AudioSync's name as the title, the source's name as the source
     /// picker shows it as the artist (`receiverUnnamedSource` when there is no
     /// name to show) and `receiverAlbum` as the album. None of them may be
     /// blank: a TV may then show no text at all.
     var receiverUntitled: String { appName }
-    let receiverUnnamedSource = "Live audio"
-    let receiverAlbum = "From your Mac"
+    var receiverUnnamedSource: String { localized("receiverUnnamedSource", "Live audio") }
+    var receiverAlbum: String { localized("receiverAlbum", "From your Mac") }
     /// A delay field's placeholder while it is empty; its VoiceOver label
     /// (`delayFieldLabel`) says what the number is.
     let delayFieldPlaceholder = "0"
@@ -149,7 +164,7 @@ struct UIStrings {
     func delayFieldLabel(_ name: String) -> String { "\(name) in milliseconds" }
     /// Under a delay field while it holds typing not yet applied; also the
     /// field's VoiceOver hint then.
-    let delayDraftHint = "Press Return to apply"
+    var delayDraftHint: String { localized("delayDraftHint", "Press Return to apply") }
     /// Under a delay field, in place of `delayDraftHint`, while it holds a
     /// number out of the delay's range; also the field's VoiceOver hint then.
     func delayOutOfRange(lowest: String, highest: String, applies: String) -> String {
@@ -157,9 +172,9 @@ struct UIStrings {
     }
     /// Under a delay field, for a moment, after it blocked a keystroke it
     /// can't take; VoiceOver announces it.
-    let delayFieldTakes = "Digits only, + or − first"
-
+    var delayFieldTakes: String { localized("delayFieldTakes", "Digits only, + or − first") }
     func statusStreaming(speakers: Int) -> String {
+        if isSimplifiedChinese { return speakers == 0 ? "正在串流" : "正在向 \(speakers) 个扬声器串流" }
         switch speakers {
         case 0: return "Streaming"
         case 1: return "Streaming to 1 speaker"
@@ -193,8 +208,7 @@ struct UIStrings {
     }
 
     /// VoiceOver's action on the menu bar icon that opens its right-click menu.
-    let statusItemShowMenu = "Show Menu"
-
+    var statusItemShowMenu: String { localized("statusItemShowMenu", "Show Menu") }
     func speakerOptions(name: String) -> String { "Options for \(name)" }
     func presetOptions(name: String) -> String { "Options for \(name)" }
 
@@ -255,7 +269,7 @@ struct UIStrings {
             return "Asks for a code each time, so auto-connect leaves it off.\nTurn it on to enter the code."
         }
     }
-    func volume(of name: String) -> String { "\(name) volume" }
+    func volume(of name: String) -> String { isSimplifiedChinese ? "\(name) 音量" : "\(name) volume" }
     /// A 0–100 volume as shown next to its slider and read by VoiceOver.
     func volumeValue(_ volume: Double) -> String { "\(Int(volume.rounded()))" }
     /// A delay in whole milliseconds, the unit the sync field and steps use.
@@ -268,7 +282,7 @@ struct UIStrings {
     }
     /// An offset as its speaker's row shows it and VoiceOver reads it: "+150 ms".
     func offsetValue(ms: Double) -> String { "\(offsetNumber(ms)) \(millisecondsUnit)" }
-    func delay(of name: String) -> String { "\(name) delay" }
+    func delay(of name: String) -> String { isSimplifiedChinese ? "\(name) 延迟" : "\(name) delay" }
     /// VoiceOver, as a delay applies while its panel is open: "Desk delay set to +150 ms".
     func delaySet(_ label: String, to value: String) -> String { "\(label) set to \(value)" }
     /// The delay value's VoiceOver label, which says whether its controls are open.
@@ -282,13 +296,12 @@ struct UIStrings {
 
     // MARK: Microphone calibration (S232)
 
-    let calibrateWithMicrophone = "Calibrate with Microphone"
+    var calibrateWithMicrophone: String { localized("calibrateWithMicrophone", "Calibrate with Microphone") }
     func calibrateLabel(of name: String) -> String { "\(calibrateWithMicrophone), \(name)" }
-    let calibrationHint = "Put the mic where you listen. A short sweep plays, then the delay is set."
-    let calibrationCancel = "Cancel"
+    var calibrationHint: String { localized("calibrationHint", "Put the mic where you listen. A short sweep plays, then the delay is set.") }
+    var calibrationCancel: String { localized("calibrationCancel", "Cancel") }
     func calibrationCancelLabel(of name: String) -> String { "Cancel calibrating \(name)" }
-    let openMicrophoneSettings = "Open Microphone Settings"
-
+    var openMicrophoneSettings: String { localized("openMicrophoneSettings", "Open Microphone Settings") }
     /// The calibrate button's tooltip and VoiceOver hint while it is off.
     func calibrationUnavailable(_ reason: CalibrationFailure) -> String {
         calibrationFailure(reason)
@@ -417,14 +430,13 @@ struct UIStrings {
 
     // MARK: Calibrate All Speakers (S235 to S240)
 
-    let calibrateAll = "Calibrate All Speakers"
-    let calibrateAllHint = "Put the microphone where you listen.\nAudioSync plays a sweep on each speaker that is on. Nothing changes until you click Apply."
-    let calibrateBeforeStart = "Before you start"
-    let calibrateMicrophoneCheck = "Microphone where you listen"
-    let calibrateMicrophoneCheckDetail = "Keep the room quiet. Nothing changes until you click Apply."
-    let calibrateMusicFadesBack = "The music fades back in when it's done."
-    let calibrateLeftOutTitle = "Left out"
-
+    var calibrateAll: String { localized("calibrateAll", "Calibrate All Speakers") }
+    var calibrateAllHint: String { localized("calibrateAllHint", "Put the microphone where you listen.\nAudioSync plays a sweep on each speaker that is on. Nothing changes until you click Apply.") }
+    var calibrateBeforeStart: String { localized("calibrateBeforeStart", "Before you start") }
+    var calibrateMicrophoneCheck: String { localized("calibrateMicrophoneCheck", "Microphone where you listen") }
+    var calibrateMicrophoneCheckDetail: String { localized("calibrateMicrophoneCheckDetail", "Keep the room quiet. Nothing changes until you click Apply.") }
+    var calibrateMusicFadesBack: String { localized("calibrateMusicFadesBack", "The music fades back in when it's done.") }
+    var calibrateLeftOutTitle: String { localized("calibrateLeftOutTitle", "Left out") }
     /// The reference's row under "Before you start".
     func calibrateVolumeTitle(_ check: CalibrationVolumeCheck) -> String {
         switch check.warning {
@@ -447,10 +459,10 @@ struct UIStrings {
     // MARK: Calibrate Zone (S255)
 
     /// In a zone's ⋯ menu; `calibrateZone` titles its sheet and button.
-    let calibrateZoneItem = "Calibrate Zone…"
-    let calibrateZone = "Calibrate Zone"
+    var calibrateZoneItem: String { localized("calibrateZoneItem", "Calibrate Zone…") }
+    var calibrateZone: String { localized("calibrateZone", "Calibrate Zone") }
     /// A zone member that was off when the run started (S255).
-    let calibrateAllOff = "Off, so it wasn't measured. Turn it on and choose Measure Again."
+    var calibrateAllOff: String { localized("calibrateAllOff", "Off, so it wasn't measured. Turn it on and choose Measure Again.") }
     func calibrateZoneBring(_ name: String) -> String {
         "Bring the Mac into “\(name)”: the microphone and the built-in speakers stay on it. "
             + "Speakers outside the zone aren't measured."
@@ -498,8 +510,8 @@ struct UIStrings {
         }
     }
 
-    let calibrateAllLeftOutIncluded = "Included anyway: measured in this run."
-    let includeAnyway = "Include Anyway"
+    var calibrateAllLeftOutIncluded: String { localized("calibrateAllLeftOutIncluded", "Included anyway: measured in this run.") }
+    var includeAnyway: String { localized("includeAnyway", "Include Anyway") }
     func includeAnywayLabel(of name: String) -> String { "\(includeAnyway), \(name)" }
     func includeAnywayHelp(_ reason: CalibrationLeftOut) -> String {
         switch reason {
@@ -508,7 +520,7 @@ struct UIStrings {
             + "It counts until you close this window."
         }
     }
-    let leaveOut = "Leave Out"
+    var leaveOut: String { localized("leaveOut", "Leave Out") }
     func leaveOutLabel(of name: String) -> String { "\(leaveOut), \(name)" }
 
     func calibrateAllProgress(_ progress: CalibrateAllProgress) -> String {
@@ -520,16 +532,16 @@ struct UIStrings {
         }
     }
 
-    let calibrateAllCurrentColumn = "Current"
-    let calibrateAllNone = "None"
-    let calibrateAllApply = "Apply"
-    let calibrateAllApplyHelp = "Sets the new delays of the speakers that were measured clearly. Undo puts them all back."
-    let calibrateAllUndo = "Undo"
-    let calibrateAllUndoLabel = "Undo the new delays"
-    let calibrateAllUndoHelp = "Puts back every delay that Apply replaced."
-    let calibrateAllClose = "Close"
-    let calibrateAllDone = "Done"
-    let measureAgain = "Measure Again"
+    var calibrateAllCurrentColumn: String { localized("calibrateAllCurrentColumn", "Current") }
+    var calibrateAllNone: String { localized("calibrateAllNone", "None") }
+    var calibrateAllApply: String { localized("calibrateAllApply", "Apply") }
+    var calibrateAllApplyHelp: String { localized("calibrateAllApplyHelp", "Sets the new delays of the speakers that were measured clearly. Undo puts them all back.") }
+    var calibrateAllUndo: String { localized("calibrateAllUndo", "Undo") }
+    var calibrateAllUndoLabel: String { localized("calibrateAllUndoLabel", "Undo the new delays") }
+    var calibrateAllUndoHelp: String { localized("calibrateAllUndoHelp", "Puts back every delay that Apply replaced.") }
+    var calibrateAllClose: String { localized("calibrateAllClose", "Close") }
+    var calibrateAllDone: String { localized("calibrateAllDone", "Done") }
+    var measureAgain: String { localized("measureAgain", "Measure Again") }
     func measureAgainLabel(of name: String) -> String { "\(measureAgain), \(name)" }
 
     /// The kind line under a row's name.
@@ -577,11 +589,10 @@ struct UIStrings {
         }
     }
 
-    let calibrateAllClamped = "The end of the range, so this speaker stays a little out of sync."
-    let calibrateAllUncertain = "The two sweeps differ too much, so the delay stays. Click Measure Again."
-    let calibrateAllMeasuredClearly = "Measured clearly"
-    let calibrateAllNotClear = "Not clear"
-
+    var calibrateAllClamped: String { localized("calibrateAllClamped", "The end of the range, so this speaker stays a little out of sync.") }
+    var calibrateAllUncertain: String { localized("calibrateAllUncertain", "The two sweeps differ too much, so the delay stays. Click Measure Again.") }
+    var calibrateAllMeasuredClearly: String { localized("calibrateAllMeasuredClearly", "Measured clearly") }
+    var calibrateAllNotClear: String { localized("calibrateAllNotClear", "Not clear") }
     /// Under a result card's new delay: "± 2 ms · was +12 ms".
     func calibrateAllWas(uncertaintyMs: Double, was current: String) -> String {
         "\(calibrateAllUncertainty(uncertaintyMs)) · was \(current)"
@@ -667,69 +678,68 @@ struct UIStrings {
         }
     }
 
-    let calibrateAllNothingCertain = "No speaker was measured clearly, so there is nothing to apply."
+    var calibrateAllNothingCertain: String { localized("calibrateAllNothingCertain", "No speaker was measured clearly, so there is nothing to apply.") }
     func calibrateAllFinished(clear: Int, total: Int) -> String {
         "Calibration finished. \(clear) of \(total) measured clearly."
     }
 
     // MARK: Main menu
 
-    let menuAbout = "About AudioSync"
-    let menuCheckForUpdates = "Check for Updates…"
-    let menuCheckUpdatesAutomatically = "Check for Updates Automatically"
+    var menuAbout: String { localized("menuAbout", "About AudioSync") }
+    var menuCheckForUpdates: String { localized("menuCheckForUpdates", "Check for Updates…") }
+    var menuCheckUpdatesAutomatically: String { localized("menuCheckUpdatesAutomatically", "Check for Updates Automatically") }
     let aboutCopyright = "Copyright © 2026 Yasser Sutojoyo Kusumo"
-    let aboutLicense = "Licensed under GPL-3.0-or-later. Comes with no warranty."
-    let menuServices = "Services"
-    let menuHide = "Hide AudioSync"
-    let menuHideOthers = "Hide Others"
-    let menuShowAll = "Show All"
-    let menuEdit = "Edit"
-    let menuUndo = "Undo"
-    let menuRedo = "Redo"
-    let menuCut = "Cut"
-    let menuCopy = "Copy"
-    let menuPaste = "Paste"
-    let menuSelectAll = "Select All"
-    let menuSpeakers = "Speakers"
-    let menuTurnStreamingOn = "Turn Streaming On"
-    let menuTurnStreamingOff = "Turn Streaming Off"
-    let menuCloseWindow = "Close Window"
+    var aboutLicense: String { localized("aboutLicense", "Licensed under GPL-3.0-or-later. Comes with no warranty.") }
+    var menuServices: String { localized("menuServices", "Services") }
+    var menuHide: String { localized("menuHide", "Hide AudioSync") }
+    var menuHideOthers: String { localized("menuHideOthers", "Hide Others") }
+    var menuShowAll: String { localized("menuShowAll", "Show All") }
+    var menuEdit: String { localized("menuEdit", "Edit") }
+    var menuUndo: String { localized("menuUndo", "Undo") }
+    var menuRedo: String { localized("menuRedo", "Redo") }
+    var menuCut: String { localized("menuCut", "Cut") }
+    var menuCopy: String { localized("menuCopy", "Copy") }
+    var menuPaste: String { localized("menuPaste", "Paste") }
+    var menuSelectAll: String { localized("menuSelectAll", "Select All") }
+    var menuSpeakers: String { localized("menuSpeakers", "Speakers") }
+    var menuTurnStreamingOn: String { localized("menuTurnStreamingOn", "Turn Streaming On") }
+    var menuTurnStreamingOff: String { localized("menuTurnStreamingOff", "Turn Streaming Off") }
+    var menuCloseWindow: String { localized("menuCloseWindow", "Close Window") }
     /// Command-S: applies the delay typed in an open delay panel.
-    let menuApplyDelay = "Apply Typed Delay"
-    let menuWindow = "Window"
-    let menuMinimize = "Minimize"
-    let menuZoom = "Zoom"
-    let menuBringAllToFront = "Bring All to Front"
-    let menuHelp = "Help"
+    var menuApplyDelay: String { localized("menuApplyDelay", "Apply Typed Delay") }
+    var menuWindow: String { localized("menuWindow", "Window") }
+    var menuMinimize: String { localized("menuMinimize", "Minimize") }
+    var menuZoom: String { localized("menuZoom", "Zoom") }
+    var menuBringAllToFront: String { localized("menuBringAllToFront", "Bring All to Front") }
+    var menuHelp: String { localized("menuHelp", "Help") }
     /// The AudioSync menu (Command-comma) and the gear menu: opens the Settings window.
-    let settingsMenu = "Settings…"
-    let settingsTitle = "Settings"
+    var settingsMenu: String { localized("settingsMenu", "Settings…") }
+    var settingsTitle: String { localized("settingsTitle", "Settings") }
     /// Settings box titles; the other boxes take menuSpeakers and setupTitle.
-    let settingsGeneral = "General"
-    let settingsUpdates = "Updates"
+    var settingsGeneral: String { localized("settingsGeneral", "General") }
+    var settingsUpdates: String { localized("settingsUpdates", "Updates") }
     /// Group titles in the Speakers menu and the gear menu, next to streamingSwitch and menuSpeakers.
-    let menuGroupFind = "Find"
-    let menuGroupArrange = "Arrange"
-    let menuGroupDelay = "Delay"
-    let menuGroupWindows = "Windows"
-
+    var menuGroupFind: String { localized("menuGroupFind", "Find") }
+    var menuGroupArrange: String { localized("menuGroupArrange", "Arrange") }
+    var menuGroupDelay: String { localized("menuGroupDelay", "Delay") }
+    var menuGroupWindows: String { localized("menuGroupWindows", "Windows") }
     // MARK: Sources
 
-    let sourceLabel = "Audio Source"
-    let sourceSystem = "All System Audio"
-    let sourceInputsHeader = "Input Devices"
-    let sourceInputDevice = "Input Device"
-    let sourceNotConnectedNote = "not connected"
+    var sourceLabel: String { localized("sourceLabel", "Audio Source") }
+    var sourceSystem: String { localized("sourceSystem", "All System Audio") }
+    var sourceInputsHeader: String { localized("sourceInputsHeader", "Input Devices") }
+    var sourceInputDevice: String { localized("sourceInputDevice", "Input Device") }
+    var sourceNotConnectedNote: String { localized("sourceNotConnectedNote", "not connected") }
     /// The chosen input device while it is unplugged; `name` is the one it
     /// had when last seen, nil when none was remembered.
     func sourceNotConnected(_ name: String?) -> String { "\(name ?? sourceInputDevice) (\(sourceNotConnectedNote))" }
-    let sourceNotRunningNote = "not running"
+    var sourceNotRunningNote: String { localized("sourceNotRunningNote", "not running") }
     /// An app in the several-apps menu; one that isn't running is there only
     /// because the last mix keeps it.
     func sourceMixAppName(_ name: String, running: Bool) -> String {
         running ? name : "\(name) (\(sourceNotRunningNote))"
     }
-    let inputChannelsLabel = "Input Channels"
+    var inputChannelsLabel: String { localized("inputChannelsLabel", "Input Channels") }
     /// One channel pair of an input device, counted from 1 as the device's
     /// own settings count them.
     func inputChannelPair(_ pair: InputChannelPair) -> String {
@@ -737,17 +747,17 @@ struct UIStrings {
     }
     /// The level meter under the source while an input device is captured,
     /// for VoiceOver: its name, and how full the bar is in steps of 10%.
-    let inputLevel = "Input level"
+    var inputLevel: String { localized("inputLevel", "Input level") }
     func inputLevelValue(_ spokenPercent: Int) -> String { percent(spokenPercent) }
     /// The note under the source while an input device plays and an AirPlay
     /// speaker is on (`LiveInputAirPlayHint`); `tenths` of a second, shown as "1.8".
     func liveInputAirPlayHint(tenths: Int) -> String {
         "AirPlay adds a \(tenths / 10).\(tenths % 10) s delay to every speaker. For live sound, use only speakers on this Mac."
     }
-    let sourceSeveralApps = "Several Apps"
-    let sourceMixOnly = "Only the Checked Apps"
-    let sourceMixAllExcept = "All Apps Except the Checked Ones"
-    let sourceMixEmpty = "No other apps are running."
+    var sourceSeveralApps: String { localized("sourceSeveralApps", "Several Apps") }
+    var sourceMixOnly: String { localized("sourceMixOnly", "Only the Checked Apps") }
+    var sourceMixAllExcept: String { localized("sourceMixAllExcept", "All Apps Except the Checked Ones") }
+    var sourceMixEmpty: String { localized("sourceMixEmpty", "No other apps are running.") }
     /// The picker's name for a mix source, from its apps' names; the Windows
     /// app words "all except" the same way.
     func sourceMixName(_ mode: AppMixMode, _ names: [String]) -> String {
@@ -838,8 +848,7 @@ struct UIStrings {
 
     /// AudioSync's own AirPlay sender couldn't start (or browse the network
     /// for speakers), or stopped after an internal error; the notice has Retry.
-    let nativeAirPlayStopped = "AirPlay stopped or couldn't start. AudioSync retries every 10 seconds.\nClick Retry to try now."
-
+    var nativeAirPlayStopped: String { localized("nativeAirPlayStopped", "AirPlay stopped or couldn't start. AudioSync retries every 10 seconds.\nClick Retry to try now.") }
     /// AudioSync's own AirPlay sender can't play to this receiver.
     func nativeAirPlayCantPlay(name: String) -> String {
         "AudioSync can't play to \(name), so it's off."
@@ -862,10 +871,9 @@ struct UIStrings {
 
     /// PTP port 319 or 320 couldn't be bound (P158): the AirPlay 2 speakers
     /// that need PTP timing can't play until it is free.
-    let nativeAirPlayPtpPortsTaken = "Another app holds port 319 or 320, so some AirPlay 2 speakers can't play.\nClose that app."
-
+    var nativeAirPlayPtpPortsTaken: String { localized("nativeAirPlayPtpPortsTaken", "Another app holds port 319 or 320, so some AirPlay 2 speakers can't play.\nClose that app.") }
     /// A newer AudioSync wrote the pairings file, its folder couldn't be found, or a write of it failed.
-    let nativeAirPlayPairingsNotSaved = "AudioSync couldn't save your AirPlay pairings, so changes are lost when it quits.\nFree up disk space if it's full."
+    var nativeAirPlayPairingsNotSaved: String { localized("nativeAirPlayPairingsNotSaved", "AudioSync couldn't save your AirPlay pairings, so changes are lost when it quits.\nFree up disk space if it's full.") }
     /// The pairings file was in the wrong format, so the next pairing replaces it.
     let nativeAirPlayPairingsIgnored = "AudioSync couldn't read your AirPlay pairings when it started, "
         + "so AirPlay speakers you paired ask for a code again."
@@ -883,11 +891,11 @@ struct UIStrings {
     /// That notice's title.
     func nativeAirPlayWaitingTitle(name: String) -> String { "\(name) waiting" }
     /// Under the name of a speaker waiting for an AirPlay 2 place.
-    let waitingForAirPlay2 = "Waiting: too many AirPlay 2 speakers"
+    var waitingForAirPlay2: String { localized("waitingForAirPlay2", "Waiting: too many AirPlay 2 speakers") }
     /// Under the name of a speaker waiting for PTP (S285).
-    let waitingForPtp = "Waiting: AirPlay 2 speakers on another network"
+    var waitingForPtp: String { localized("waitingForPtp", "Waiting: AirPlay 2 speakers on another network") }
     /// Under the name of a speaker another sender took (S482).
-    let inUseByAnotherDevice = "In use by another device"
+    var inUseByAnotherDevice: String { localized("inUseByAnotherDevice", "In use by another device") }
     /// From its second failed retry, an AirPlay speaker the sender keeps
     /// trying to reach stays on, with this notice (S222).
     func nativeAirPlayRetrying(_ problem: NativeSpeakerEvent.Problem, name: String) -> String {
@@ -901,53 +909,52 @@ struct UIStrings {
     /// That notice's title.
     func nativeAirPlayReconnectingTitle(name: String) -> String { "\(name) reconnecting" }
     /// Under its name meanwhile.
-    let reconnecting = "Reconnecting…"
+    var reconnecting: String { localized("reconnecting", "Reconnecting…") }
     /// Under the name of a speaker switched on whose password prompt is
     /// queued or open (S223).
-    let waitingForPassword = "Waiting for the password"
+    var waitingForPassword: String { localized("waitingForPassword", "Waiting for the password") }
     /// Under the name of a speaker switched on whose PIN prompt is queued or
     /// open: the speaker's name, as not every one is a TV (S223).
     func enterCodeShown(on name: String) -> String { "Enter the code shown on \(name)" }
     /// Under the name of an AirPlay speaker that is not announced on the
     /// network right now; it starts by itself once it is again (P215).
-    let notOnNetwork = "Not on the network right now, plays once it's back"
+    var notOnNetwork: String { localized("notOnNetwork", "Not on the network right now, plays once it's back") }
     /// `notOnNetwork` in a menu bar panel row, where the full text is cut;
     /// the row's tooltip and VoiceOver keep the full text.
-    let notOnNetworkShort = "Not on the network"
+    var notOnNetworkShort: String { localized("notOnNetworkShort", "Not on the network") }
     /// A speaker row's short status (ROW-STATUS-SET), at most as long as
     /// "Not on the network"; its popover says the rest, and VoiceOver keeps
     /// reading the whole `rowNote`.
-    let statusNotOnNetwork = "Not on the network"
-    let statusStandby = "Standby"
-    let statusWaiting = "Waiting"
-    let statusNeedsPassword = "Needs password"
-    let statusEnterCode = "Enter the code"
-    let statusAsksForCode = "Asks for a code"
-    let statusCodeEveryTime = "Code every time"
-    let statusCantPair = "Can't pair yet"
-    let statusInUse = "In use"
-    let statusPaused = "Paused"
-    let statusMuted = "Muted"
-    let statusCastGroup = "Cast group"
-    let statusStereoPair = "Stereo pair"
-    let statusHomeTheater = "Home theater"
-    let statusSpeakerMissing = "Speaker missing"
-    let detailNotOnNetwork = "It plays by itself once it's back on the network."
-    let detailStandby = "The receiver turns its network off in standby, so AudioSync can't reach it.\nOn the receiver, choose Network > Network Control > Always On."
-    let detailStandbyAside = "On older models the setting is called IP Control."
+    var statusNotOnNetwork: String { localized("statusNotOnNetwork", "Not on the network") }
+    var statusStandby: String { localized("statusStandby", "Standby") }
+    var statusWaiting: String { localized("statusWaiting", "Waiting") }
+    var statusNeedsPassword: String { localized("statusNeedsPassword", "Needs password") }
+    var statusEnterCode: String { localized("statusEnterCode", "Enter the code") }
+    var statusAsksForCode: String { localized("statusAsksForCode", "Asks for a code") }
+    var statusCodeEveryTime: String { localized("statusCodeEveryTime", "Code every time") }
+    var statusCantPair: String { localized("statusCantPair", "Can't pair yet") }
+    var statusInUse: String { localized("statusInUse", "In use") }
+    var statusPaused: String { localized("statusPaused", "Paused") }
+    var statusMuted: String { localized("statusMuted", "Muted") }
+    var statusCastGroup: String { localized("statusCastGroup", "Cast group") }
+    var statusStereoPair: String { localized("statusStereoPair", "Stereo pair") }
+    var statusHomeTheater: String { localized("statusHomeTheater", "Home theater") }
+    var statusSpeakerMissing: String { localized("statusSpeakerMissing", "Speaker missing") }
+    var detailNotOnNetwork: String { localized("detailNotOnNetwork", "It plays by itself once it's back on the network.") }
+    var detailStandby: String { localized("detailStandby", "The receiver turns its network off in standby, so AudioSync can't reach it.\nOn the receiver, choose Network > Network Control > Always On.") }
+    var detailStandbyAside: String { localized("detailStandbyAside", "On older models the setting is called IP Control.") }
     let detailWaitingForAirPlay2 = "AudioSync plays up to \(ASC_AIRPLAY2_SESSIONS) AirPlay 2 speakers at once. This one starts once one of them stops."
-    let detailWaitingForPtp = "AudioSync is playing to AirPlay 2 speakers on another network. Turn those speakers off and this one starts."
-    let detailPairingNotYet = "This speaker needs pairing, which AudioSync doesn't support for it yet."
-    let detailCodeEveryTime = "This speaker asks for a code each time it connects, so auto-connect leaves it off. AudioSync asks you for the code when you turn the speaker on."
-    let detailPaused = "Paused on the speaker itself."
-    let detailMuted = "Muted on the speaker itself."
-    let detailMutedGroup = "Muted on the group itself."
+    var detailWaitingForPtp: String { localized("detailWaitingForPtp", "AudioSync is playing to AirPlay 2 speakers on another network. Turn those speakers off and this one starts.") }
+    var detailPairingNotYet: String { localized("detailPairingNotYet", "This speaker needs pairing, which AudioSync doesn't support for it yet.") }
+    var detailCodeEveryTime: String { localized("detailCodeEveryTime", "This speaker asks for a code each time it connects, so auto-connect leaves it off. AudioSync asks you for the code when you turn the speaker on.") }
+    var detailPaused: String { localized("detailPaused", "Paused on the speaker itself.") }
+    var detailMuted: String { localized("detailMuted", "Muted on the speaker itself.") }
+    var detailMutedGroup: String { localized("detailMutedGroup", "Muted on the group itself.") }
     func statusTitle(name: String, status: String) -> String { "\(name): \(status)" }
     func standbyTitle(name: String) -> String { "\(name) is in standby" }
     /// The info button's VoiceOver label: "More about Standby on Living Room".
     func statusInfoLabel(_ status: String, name: String) -> String { "More about \(status) on \(name)" }
-    let keepReachableInStandby = "Keep Reachable in Standby…"
-
+    var keepReachableInStandby: String { localized("keepReachableInStandby", "Keep Reachable in Standby…") }
     /// A row's short status and its popover: the status about now leads
     /// (standby, a Cast or AirPlay state), then what the speaker needs, then
     /// what it is; a second status goes into the popover. Nil: no status.
@@ -1047,18 +1054,17 @@ struct UIStrings {
     }
 
     /// In an AirPlay speaker's menu while AudioSync keeps its PIN pairing.
-    let forgetPairing = "Forget Pairing"
-    let forgetPairingHelp = "Removes the pairing AudioSync keeps, so the speaker asks for a code the next time you turn it on"
+    var forgetPairing: String { localized("forgetPairing", "Forget Pairing") }
+    var forgetPairingHelp: String { localized("forgetPairingHelp", "Removes the pairing AudioSync keeps, so the speaker asks for a code the next time you turn it on") }
     /// In an AirPlay speaker's menu while AudioSync holds the password typed
     /// for it, until AudioSync quits.
-    let forgetPassword = "Forget Password"
-    let forgetPasswordHelp = "Removes the password AudioSync holds, so the speaker asks for it the next time you turn it on"
-    let pairPINOnlyPlaceholder = "Code"
-    let pairPasswordPlaceholder = "Password"
+    var forgetPassword: String { localized("forgetPassword", "Forget Password") }
+    var forgetPasswordHelp: String { localized("forgetPasswordHelp", "Removes the password AudioSync holds, so the speaker asks for it the next time you turn it on") }
+    var pairPINOnlyPlaceholder: String { localized("pairPINOnlyPlaceholder", "Code") }
+    var pairPasswordPlaceholder: String { localized("pairPasswordPlaceholder", "Password") }
     func pairPINFieldLabel(name: String) -> String { "Code for \(name)" }
     func pairPasswordFieldLabel(name: String) -> String { "Password for \(name)" }
-    let pair = "Pair"
-
+    var pair: String { localized("pair", "Pair") }
     /// Capture stopped on its own while streaming.
     func sourceStopped(_ error: SourceCapture.CaptureError, input: String) -> String {
         switch error {
@@ -1079,10 +1085,9 @@ struct UIStrings {
     // MARK: Alerts
 
     /// A start AudioSync made on its own, with every speaker off.
-    let chooseSpeakerBeforeStart = "Turn on at least one speaker first (under This Mac or Connected Speakers)."
+    var chooseSpeakerBeforeStart: String { localized("chooseSpeakerBeforeStart", "Turn on at least one speaker first (under This Mac or Connected Speakers).") }
     /// The speaker list while streaming with every speaker off (`StreamingPolicy.showsNoSpeakerOn`).
-    let noSpeakerOn = "No speaker is on. The first one you turn on starts playing."
-
+    var noSpeakerOn: String { localized("noSpeakerOn", "No speaker is on. The first one you turn on starts playing.") }
     /// Streaming is on but the source hasn't played anything yet.
     /// `permissionInDoubt`: a tap source, and no tap in this app run has heard sound.
     func waitingForAudio(_ app: String?, permissionInDoubt: Bool = false) -> String {
@@ -1108,7 +1113,7 @@ struct UIStrings {
             + "Turn its volume up, or click Open Settings and turn on “System Audio Recording Only”, then turn streaming off and on."
     }
 
-    let unknownDevice = "Unknown device"
+    var unknownDevice: String { localized("unknownDevice", "Unknown device") }
     /// A device's name, or a placeholder when Core Audio can't read it.
     func deviceName(_ name: String) -> String { name.isEmpty ? unknownDevice : name }
 
@@ -1161,13 +1166,11 @@ struct UIStrings {
 
     /// The audio core (linked into the app) couldn't build a session's parts,
     /// most likely because memory ran out.
-    let engineSetupFailed = "AudioSync couldn't set up its audio engine, so streaming can't start.\nQuit AudioSync and open it again."
-
+    var engineSetupFailed: String { localized("engineSetupFailed", "AudioSync couldn't set up its audio engine, so streaming can't start.\nQuit AudioSync and open it again.") }
     private let inputHandsFree = "The selected input is a Bluetooth headset's hands-free microphone, "
         + "which AudioSync doesn't record from. Pick another source."
 
-    private let captureFailed = "AudioSync couldn't capture the selected source.\nTurn streaming off and on, or pick another source."
-
+    private var captureFailed: String { localized("captureFailed", "AudioSync couldn't capture the selected source.\nTurn streaming off and on, or pick another source.") }
     /// Status codes stay out of these messages; the caller logs them.
     private func captureFailureText(_ error: SourceCapture.CaptureError, input: String) -> String {
         switch error {
@@ -1189,8 +1192,8 @@ struct UIStrings {
 
     // MARK: Speakers, groups, menu bar
 
-    let thisMacSection = "This Mac"
-    let connectedSection = "Connected Speakers"
+    var thisMacSection: String { localized("thisMacSection", "This Mac") }
+    var connectedSection: String { localized("connectedSection", "Connected Speakers") }
     /// `hint`: the Local Network hint on screen, which carries the network
     /// advice in its place. `localNetworkRefused`: Local Network access was
     /// asked for and refused (`LocalNetworkHint.accessRefused`); until then
@@ -1204,11 +1207,10 @@ struct UIStrings {
     }
     private static let sameNetworkAdvice = "Make sure this Mac is on the same network as your speakers."
     private static let networkAdvice = "Allow AudioSync in System Settings → Privacy & Security → Local Network."
-    let thisMacNone = "No built-in output"
+    var thisMacNone: String { localized("thisMacNone", "No built-in output") }
     /// Connected Speakers while AirPlay discovery takes its first look.
-    let lookingForSpeakers = "Looking for speakers…"
-    let lookingForAirPlaySpeakers = "Looking for AirPlay speakers…"
-
+    var lookingForSpeakers: String { localized("lookingForSpeakers", "Looking for speakers…") }
+    var lookingForAirPlaySpeakers: String { localized("lookingForAirPlaySpeakers", "Looking for AirPlay speakers…") }
     /// A connected speaker's kind of output: the type icon's tooltip and part
     /// of the row's VoiceOver label. `airPlay2`: an AirPlay speaker the
     /// sender reaches over AirPlay 2.
@@ -1217,8 +1219,8 @@ struct UIStrings {
         case .airplay: return airPlay2 ? "AirPlay 2" : "AirPlay"
         case .systemAirPlay: return "macOS AirPlay"
         case .cast: return "Google Cast"
-        case .builtIn: return "Built-in"
-        case .bluetooth: return "Bluetooth"
+        case .builtIn: return localized("tagBuiltIn", "Built-in")
+        case .bluetooth: return localized("tagBluetooth", "Bluetooth")
         case .usb: return "USB"
         case .hdmi: return "HDMI"
         case .displayPort: return "DisplayPort"
@@ -1226,7 +1228,7 @@ struct UIStrings {
         case .firewire: return "FireWire"
         case .pci: return "PCI"
         case .avb: return "AVB"
-        case .virtual: return "Virtual"
+        case .virtual: return localized("tagVirtual", "Virtual")
         case .aggregate: return "Aggregate"
         case .other: return "Other"
         }
@@ -1300,8 +1302,7 @@ struct UIStrings {
     }
 
     /// The tooltip of the hint in the main window.
-    let deviceVolumeHelp = "macOS has its own volume for each output, and it limits AudioSync's slider."
-
+    var deviceVolumeHelp: String { localized("deviceVolumeHelp", "macOS has its own volume for each output, and it limits AudioSync's slider.") }
     /// The built-in speakers' value button, where other local rows show their delay: "System 60%".
     func systemVolumeValue(_ value: Int, muted: Bool = false) -> String {
         muted ? "System muted" : "System \(percent(value))"
@@ -1311,47 +1312,44 @@ struct UIStrings {
     func systemVolumeHelp(name: String) -> String { "Sets the macOS volume of \(name)" }
 
     /// That button's VoiceOver label, its visible word first so Voice Control finds it.
-    let systemVolumeButton = "System volume"
-
+    var systemVolumeButton: String { localized("systemVolumeButton", "System volume") }
     /// The line above the slider in the built-in speakers' panel.
-    let systemVolumeTitle = "macOS volume"
-
+    var systemVolumeTitle: String { localized("systemVolumeTitle", "macOS volume") }
     /// The panel's slider, for VoiceOver.
     func systemVolumeSlider(of name: String) -> String { "macOS volume of \(name)" }
 
     /// Under that slider when the device turned down the level set on it.
-    let systemVolumeRefused = "This output didn't accept the new volume."
-
-    let noSpeakers = "No speakers found yet."
+    var systemVolumeRefused: String { localized("systemVolumeRefused", "This output didn't accept the new volume.") }
+    var noSpeakers: String { localized("noSpeakers", "No speakers found yet.") }
     /// The menu bar panel's list with no speaker and nothing hidden: "No
     /// speakers found yet." waits for AirPlay's first look, as on Windows.
     /// `airPlayStarting`: the sender isn't up yet and nothing stopped it.
     func panelNoSpeakers(airPlayFoundNone: Bool, airPlayStarting: Bool, networkEmpty: String) -> String {
         airPlayFoundNone ? noSpeakers : airPlayStarting ? lookingForSpeakers : networkEmpty
     }
-    let masterVolume = "Master volume"
-    let muteMaster = "Mute Master Volume"
-    let unmuteMaster = "Unmute Master Volume"
-    let openApp = "Open AudioSync"
-    let quitApp = "Quit AudioSync"
+    var masterVolume: String { localized("masterVolume", "Master volume") }
+    var muteMaster: String { localized("muteMaster", "Mute Master Volume") }
+    var unmuteMaster: String { localized("unmuteMaster", "Unmute Master Volume") }
+    var openApp: String { localized("openApp", "Open AudioSync") }
+    var quitApp: String { localized("quitApp", "Quit AudioSync") }
     /// The menu bar panel's short Quit, next to Open AudioSync.
-    let quitShort = "Quit"
-    let equalizer = "Equalizer"
-    let zones = "Zones"
+    var quitShort: String { localized("quitShort", "Quit") }
+    var equalizer: String { localized("equalizer", "Equalizer") }
+    var zones: String { localized("zones", "Zones") }
     /// The gear menu and the Speakers menu (Command-N).
-    let newZone = "New Zone from Active Speakers…"
-    let newZoneNeedsSpeakers = "Turn on the speakers you want in the zone first, then create it."
+    var newZone: String { localized("newZone", "New Zone from Active Speakers…") }
+    var newZoneNeedsSpeakers: String { localized("newZoneNeedsSpeakers", "Turn on the speakers you want in the zone first, then create it.") }
     /// A speaker's ⋯ menu: a submenu of the other zones, then New Zone….
-    let moveToZone = "Move to Zone"
-    let newZoneItem = "New Zone…"
-    let removeFromZone = "Remove from Zone"
-    let renameZone = "Rename…"
+    var moveToZone: String { localized("moveToZone", "Move to Zone") }
+    var newZoneItem: String { localized("newZoneItem", "New Zone…") }
+    var removeFromZone: String { localized("removeFromZone", "Remove from Zone") }
+    var renameZone: String { localized("renameZone", "Rename…") }
     func renameMessage(_ name: String) -> String { "Enter a new name for “\(name)”." }
-    let deleteZone = "Delete Zone"
+    var deleteZone: String { localized("deleteZone", "Delete Zone") }
     /// The question Delete Zone asks first, as Windows asks it.
     func deleteZoneTitle(_ name: String) -> String { "Delete “\(name)”?" }
-    let deleteZoneMessage = "Its speakers go back to the speaker list."
-    let deleteZoneConfirm = "Delete"
+    var deleteZoneMessage: String { localized("deleteZoneMessage", "Its speakers go back to the speaker list.") }
+    var deleteZoneConfirm: String { localized("deleteZoneConfirm", "Delete") }
     /// A zone header's count; `zoneWaiting` follows it when a member waits.
     func zoneCount(on: Int, of total: Int) -> String { "\(on) of \(total) on" }
     func zoneWaiting(_ n: Int) -> String { ", \(n) waiting" }
@@ -1362,7 +1360,7 @@ struct UIStrings {
     /// A zone none of whose members is here because they all play as a stereo pair.
     func zonePlayingInPair(_ total: Int) -> String { "\(total) playing in a pair" }
     /// A zone with no member, until it is deleted.
-    let zoneEmpty = "No speakers"
+    var zoneEmpty: String { localized("zoneEmpty", "No speakers") }
     /// A zone header's VoiceOver label and value.
     func zoneLabel(_ name: String) -> String { "\(name), zone" }
     func zoneValue(on: Int, of total: Int, waiting: Int) -> String {
@@ -1375,79 +1373,78 @@ struct UIStrings {
     /// A zone member's compact row under its own section, after the full
     /// rows: the label above them (shown in capitals), what VoiceOver reads
     /// for its switch and for the chip that goes to its zone, and its menu.
-    let inZones = "In a zone"
+    var inZones: String { localized("inZones", "In a zone") }
     func inZoneLabel(_ speaker: String, zone: String) -> String { "\(speaker), in \(zone)" }
     func goToZoneLabel(_ zone: String) -> String { "Go to \(zone)" }
-    let goToZone = "Go to Zone"
+    var goToZone: String { localized("goToZone", "Go to Zone") }
     /// In a zone member's ⋯ menu under its zone: the other members go off.
-    let onlyThisSpeaker = "Only This Speaker"
+    var onlyThisSpeaker: String { localized("onlyThisSpeaker", "Only This Speaker") }
     /// A zone member that plays as part of a stereo pair or home theater (S247).
     func zoneMemberInTarget(_ target: String) -> String { "Plays as part of \(target)" }
     /// The zone menu's way to put that target in the member's place.
     func useTargetInstead(_ target: String) -> String { "Use \(target) Instead" }
     /// A stereo pair or home theater in a zone while this launch runs without AirPlay 2.
-    let needsAirPlay2 = "Needs AirPlay 2"
+    var needsAirPlay2: String { localized("needsAirPlay2", "Needs AirPlay 2") }
     /// A zone member that isn't listed right now.
-    let zoneMemberNotFound = "Not found"
+    var zoneMemberNotFound: String { localized("zoneMemberNotFound", "Not found") }
     /// A Cast member a zone click left off (S246).
-    let castStayedOff = "Stayed off, since one Cast speaker plays at a time"
+    var castStayedOff: String { localized("castStayedOff", "Stayed off, since one Cast speaker plays at a time") }
     /// What VoiceOver says after Move to Zone and Delete Zone.
     func speakerMovedToZone(_ speaker: String, zone: String) -> String { "\(speaker) moved to \(zone)" }
     func zoneDeleted(_ name: String) -> String { "\(name) deleted" }
     /// The notice at the first launch after the groups became zones (S248).
-    let groupsBecameZones = "Your groups are zones now. Each zone has its own volume, and its speakers show under it."
-
+    var groupsBecameZones: String { localized("groupsBecameZones", "Your groups are zones now. Each zone has its own volume, and its speakers show under it.") }
     // MARK: Speaker presets (S259 to S269)
 
-    let presets = "Presets"
-    let savePreset = "Save as Preset…"
-    let savePresetTitle = "Save Preset"
-    let savePresetMessage = "Saves which speakers are on, every volume and the curve. Delays and the preamp stay out."
-    let savePresetNeedsSpeakers = "Turn on the speakers you want in the preset first, then save it."
+    var presets: String { localized("presets", "Presets") }
+    var savePreset: String { localized("savePreset", "Save as Preset…") }
+    var savePresetTitle: String { localized("savePresetTitle", "Save Preset") }
+    var savePresetMessage: String { localized("savePresetMessage", "Saves which speakers are on, every volume and the curve. Delays and the preamp stay out.") }
+    var savePresetNeedsSpeakers: String { localized("savePresetNeedsSpeakers", "Turn on the speakers you want in the preset first, then save it.") }
     /// VoiceOver label of the preset name field, in the window's preset list and the Save Preset alert.
-    let presetFieldLabel = "Preset name"
-    let presetPlaceholder = "Evening, Party…"
+    var presetFieldLabel: String { localized("presetFieldLabel", "Preset name") }
+    var presetPlaceholder: String { localized("presetPlaceholder", "Evening, Party…") }
     /// A new preset's name when none was typed.
     func numberedPreset(_ n: Int) -> String { "Preset \(n)" }
-    let renamePreset = "Rename…"
-    let updatePreset = "Update to Current Settings"
-    let deletePreset = "Delete"
+    var renamePreset: String { localized("renamePreset", "Rename…") }
+    var updatePreset: String { localized("updatePreset", "Update to Current Settings") }
+    var deletePreset: String { localized("deletePreset", "Delete") }
     /// The Presets submenu while there is none.
-    let noPresets = "No Presets"
-    let presetsEmpty = "No presets yet.\nSet up your speakers, then choose Save as Preset."
+    var noPresets: String { localized("noPresets", "No Presets") }
+    var presetsEmpty: String { localized("presetsEmpty", "No presets yet.\nSet up your speakers, then choose Save as Preset.") }
     /// VoiceOver, on the Presets rows while no preset is picked.
-    let choosePreset = "Choose a Preset"
+    var choosePreset: String { localized("choosePreset", "Choose a Preset") }
     /// VoiceOver, on the list row of the preset the Presets row names.
-    let presetInUseMark = "In use"
+    var presetInUseMark: String { localized("presetInUseMark", "In use") }
     /// A preset list row's second line: what the preset holds.
     func presetSummary(speakers: Int, master: Double) -> String {
         "\(speakers) \(speakers == 1 ? "speaker" : "speakers"), master \(Int(master.rounded()))%"
     }
-    let showPresetList = "Show presets"
-    let hidePresetList = "Hide presets"
+    var showPresetList: String { localized("showPresetList", "Show presets") }
+    var hidePresetList: String { localized("hidePresetList", "Hide presets") }
     /// What VoiceOver says after Save, Update and Delete.
     func presetSaved(_ name: String) -> String { "\(name) saved" }
     func presetUpdated(_ name: String) -> String { "\(name) updated" }
     func presetDeleted(_ name: String) -> String { "\(name) deleted" }
     /// The notice after a recall that left stored speakers off (S265).
-    let presetLeftOffTitle = "Some speakers stayed off"
+    var presetLeftOffTitle: String { localized("presetLeftOffTitle", "Some speakers stayed off") }
     func presetLeftOff(_ preset: String, _ list: String) -> String { "“\(preset)” is on. Stayed off: \(list)." }
     func presetNothingChanged(_ preset: String, _ list: String) -> String {
         "Nothing changed: no speaker in “\(preset)” can play now. \(list)."
     }
     func presetMemberLeftOff(_ name: String, _ reason: String) -> String { "\(name) (\(reason))" }
     func presetMemberList(_ items: [String]) -> String { items.joined(separator: ", ") }
-    let presetHidden = "Hidden"
-    let presetBusy = "In use by another app"
-    let rename = "Rename"
+    var presetHidden: String { localized("presetHidden", "Hidden") }
+    var presetBusy: String { localized("presetBusy", "In use by another app") }
+    var rename: String { localized("rename", "Rename") }
     /// In a speaker's ⋯ menu and right-click menu: edits its name in the row.
-    let renameSpeaker = "Rename…"
+    var renameSpeaker: String { localized("renameSpeaker", "Rename…") }
     /// The name field's VoiceOver label; the field's placeholder is the
     /// system name, which an empty field brings back.
     func nameField(for name: String) -> String { "Name for \(name)" }
     /// What VoiceOver adds on a speaker's or a zone's rename field, as on Windows.
-    let speakerNameFieldHint = "Press Return to apply or Escape to cancel. Leave it empty for the device's own name."
-    let zoneNameFieldHint = "Press Return to apply or Escape to cancel."
+    var speakerNameFieldHint: String { localized("speakerNameFieldHint", "Press Return to apply or Escape to cancel. Leave it empty for the device's own name.") }
+    var zoneNameFieldHint: String { localized("zoneNameFieldHint", "Press Return to apply or Escape to cancel.") }
     /// The tooltip on a speaker's name: the full name, which the row may
     /// truncate, then how to rename it.
     func speakerNameHelp(name: String, system: String, renamed: Bool) -> String {
@@ -1461,19 +1458,19 @@ struct UIStrings {
     /// What VoiceOver adds after a renamed speaker's label.
     func renamedSpeaker(system: String) -> String { "device name \(system)" }
     /// Last in a speaker's ⋯ menu and right-click menu; never on the reference.
-    let hideSpeaker = "Hide Speaker"
-    let hideSpeakerHelp = "Turns the speaker off and takes it out of the speaker lists. Hidden Speakers brings it back."
+    var hideSpeaker: String { localized("hideSpeaker", "Hide Speaker") }
+    var hideSpeakerHelp: String { localized("hideSpeakerHelp", "Turns the speaker off and takes it out of the speaker lists. Hidden Speakers brings it back.") }
     /// The menu bar panel's list when every speaker in it is hidden: the panel has no gear menu.
-    let panelAllHidden = "Every speaker is hidden."
-    let panelConnectedHidden = "Every connected speaker is hidden."
+    var panelAllHidden: String { localized("panelAllHidden", "Every speaker is hidden.") }
+    var panelConnectedHidden: String { localized("panelConnectedHidden", "Every connected speaker is hidden.") }
     /// What VoiceOver says after Hide Speaker and after choosing a hidden speaker.
     func speakerHidden(_ name: String) -> String { "\(name) hidden" }
     func speakerShown(_ name: String) -> String { "\(name) shown" }
     /// The submenu in the Speakers menu and the list in Settings.
-    let hiddenSpeakers = "Hidden Speakers"
-    let noHiddenSpeakers = "No hidden speakers"
+    var hiddenSpeakers: String { localized("hiddenSpeakers", "Hidden Speakers") }
+    var noHiddenSpeakers: String { localized("noHiddenSpeakers", "No hidden speakers") }
     /// The button beside a hidden speaker in Settings; VoiceOver hears which one.
-    let unhide = "Unhide"
+    var unhide: String { localized("unhide", "Unhide") }
     func unhideLabel(_ entry: String) -> String { "Unhide \(entry)" }
     func hiddenSpeakerEntry(name: String, kind: String) -> String {
         kind.isEmpty ? name : "\(name) (\(kind))"
@@ -1482,7 +1479,7 @@ struct UIStrings {
         kind.isEmpty ? "\(name) (not found)" : "\(name) (\(kind), not found)"
     }
     /// A section whose every speaker is hidden.
-    let allSpeakersHidden = "Every speaker here is hidden. Unhide them in Settings, in the gear menu."
+    var allSpeakersHidden: String { localized("allSpeakersHidden", "Every speaker here is hidden. Unhide them in Settings, in the gear menu.") }
     /// Connected Speakers with no row: every speaker hidden, else `networkEmpty`.
     func connectedEmpty(allHidden: Bool, networkEmpty: String) -> String {
         allHidden ? allSpeakersHidden : networkEmpty
@@ -1505,32 +1502,32 @@ struct UIStrings {
     func emptyListHint(_ empty: String, hint: String?) -> String? {
         empty.hasPrefix(noSpeakers) || empty == allSpeakersHidden ? nil : hint
     }
-    let checkSameNetwork = "Check that this Mac and your speakers are on the same network."
-    let allowLocalNetwork = "Allow AudioSync in System Settings → Privacy & Security → Local Network."
-    let cancel = "Cancel"
-    let autoConnect = "Auto-Connect When Available"
-    let launchAtLogin = "Launch at Login"
-    let hideDockIcon = "Hide Dock Icon When Window Closes"
-    let hideDockIconOn = "When the window closes, AudioSync leaves the Dock and keeps running in the menu bar."
-    let hideDockIconOff = "When this is off, the Dock icon stays."
-    let resumeAfterSleep = "Resume Playback After Sleep"
-    let resumeAfterSleepInfo = "When your Mac wakes, the song that was playing continues once your speakers are back."
+    var checkSameNetwork: String { localized("checkSameNetwork", "Check that this Mac and your speakers are on the same network.") }
+    var allowLocalNetwork: String { localized("allowLocalNetwork", "Allow AudioSync in System Settings → Privacy & Security → Local Network.") }
+    var cancel: String { localized("cancel", "Cancel") }
+    var autoConnect: String { localized("autoConnect", "Auto-Connect When Available") }
+    var launchAtLogin: String { localized("launchAtLogin", "Launch at Login") }
+    var hideDockIcon: String { localized("hideDockIcon", "Hide Dock Icon When Window Closes") }
+    var hideDockIconOn: String { localized("hideDockIconOn", "When the window closes, AudioSync leaves the Dock and keeps running in the menu bar.") }
+    var hideDockIconOff: String { localized("hideDockIconOff", "When this is off, the Dock icon stays.") }
+    var resumeAfterSleep: String { localized("resumeAfterSleep", "Resume Playback After Sleep") }
+    var resumeAfterSleepInfo: String { localized("resumeAfterSleepInfo", "When your Mac wakes, the song that was playing continues once your speakers are back.") }
     /// Settings > Speakers: release AirPlay and Cast speakers after a silence (S483).
-    let releaseWhenQuiet = "Auto-disconnect AirPlay and Cast"
-    let releaseWhenQuietInfo = "Reconnects when sound plays."
+    var releaseWhenQuiet: String { localized("releaseWhenQuiet", "Auto-disconnect AirPlay and Cast") }
+    var releaseWhenQuietInfo: String { localized("releaseWhenQuietInfo", "Reconnects when sound plays.") }
     /// "After [15] min of silence", the field between the two.
-    let releaseAfter = "After"
-    let releaseMinutesUnit = "min of silence"
-    let releaseMinutesLabel = "Minutes of silence before AirPlay and Cast speakers disconnect"
-    let releaseMinutesRange = "1 to 240 minutes"
-    let launchAtLoginFailed = "macOS didn't let AudioSync launch at login.\nAdd it in System Settings → General → Login Items."
-    let launchAtLoginMoveToApplications = "Move AudioSync to the Applications folder and open it from there to turn on Launch at Login."
-    let launchAtLoginOffFailed = "macOS didn't let AudioSync stop launching at login.\nRemove it in System Settings → General → Login Items."
+    var releaseAfter: String { localized("releaseAfter", "After") }
+    var releaseMinutesUnit: String { localized("releaseMinutesUnit", "min of silence") }
+    var releaseMinutesLabel: String { localized("releaseMinutesLabel", "Minutes of silence before AirPlay and Cast speakers disconnect") }
+    var releaseMinutesRange: String { localized("releaseMinutesRange", "1 to 240 minutes") }
+    var launchAtLoginFailed: String { localized("launchAtLoginFailed", "macOS didn't let AudioSync launch at login.\nAdd it in System Settings → General → Login Items.") }
+    var launchAtLoginMoveToApplications: String { localized("launchAtLoginMoveToApplications", "Move AudioSync to the Applications folder and open it from there to turn on Launch at Login.") }
+    var launchAtLoginOffFailed: String { localized("launchAtLoginOffFailed", "macOS didn't let AudioSync stop launching at login.\nRemove it in System Settings → General → Login Items.") }
     func automationDenied(_ app: String) -> String {
         "AudioSync can't control \(app), so Now Playing can't show its track.\nClick Open Settings to allow it."
     }
-    let openSettings = "Open Settings"
-    let openSettingsHint = "Opens System Settings at the right privacy setting"
+    var openSettings: String { localized("openSettings", "Open Settings") }
+    var openSettingsHint: String { localized("openSettingsHint", "Opens System Settings at the right privacy setting") }
     /// The explanation shown before a feature makes macOS ask for `permission`.
     func permissionTitle(_ permission: Permission) -> String {
         switch permission {
@@ -1555,16 +1552,15 @@ struct UIStrings {
             return "While streaming is on, the volume keys change AudioSync's master volume. macOS asks you to allow AudioSync under Accessibility next."
         }
     }
-    let permissionContinue = "Continue"
-    let permissionNotNow = "Not Now"
-
+    var permissionContinue: String { localized("permissionContinue", "Continue") }
+    var permissionNotNow: String { localized("permissionNotNow", "Not Now") }
     // MARK: Permission setup window
 
-    let setupTitle = "Permissions"
-    let setupHeading = "Before you start"
-    let setupIntro = "macOS asks before AudioSync can find speakers or capture sound. Allow both now, and streaming won't stop later to ask."
+    var setupTitle: String { localized("setupTitle", "Permissions") }
+    var setupHeading: String { localized("setupHeading", "Before you start") }
+    var setupIntro: String { localized("setupIntro", "macOS asks before AudioSync can find speakers or capture sound. Allow both now, and streaming won't stop later to ask.") }
     /// Over the microphone and Automation rows.
-    let setupLater = "Only when you use them"
+    var setupLater: String { localized("setupLater", "Only when you use them") }
     func setupDetail(_ permission: Permission) -> String {
         switch permission {
         case .localNetwork:
@@ -1588,14 +1584,14 @@ struct UIStrings {
         case .askedUnknown: return "Asked. If you didn't allow it, turn it on in System Settings."
         }
     }
-    let setupAllow = "Allow Access"
-    let setupAsking = "Asking…"
-    let setupDone = "Done"
-    let setupSkip = "Skip for Now"
+    var setupAllow: String { localized("setupAllow", "Allow Access") }
+    var setupAsking: String { localized("setupAsking", "Asking…") }
+    var setupDone: String { localized("setupDone", "Done") }
+    var setupSkip: String { localized("setupSkip", "Skip for Now") }
     /// The microphone row's own button.
-    let setupAllowOne = "Allow"
+    var setupAllowOne: String { localized("setupAllowOne", "Allow") }
     /// VoiceOver's name for `setupAllowOne`.
-    let setupAllowMicrophone = "Allow Microphone"
+    var setupAllowMicrophone: String { localized("setupAllowMicrophone", "Allow Microphone") }
     /// VoiceOver's name for a row's Open Settings button.
     func setupOpenSettings(_ permission: Permission) -> String {
         switch permission {
@@ -1607,10 +1603,10 @@ struct UIStrings {
         }
     }
     /// The app menu item that opens the window again.
-    let setupMenu = "Check Setup…"
-    let setupWindowTitle = "Setup"
+    var setupMenu: String { localized("setupMenu", "Check Setup…") }
+    var setupWindowTitle: String { localized("setupWindowTitle", "Setup") }
     /// Over the Local Network and audio capture rows.
-    let setupNeeded = "Needed to stream"
+    var setupNeeded: String { localized("setupNeeded", "Needed to stream") }
     /// A row's state line, worded for what macOS can report about it.
     func setupState(_ permission: Permission, _ state: SetupRowState) -> String {
         switch (permission, state) {
@@ -1674,13 +1670,13 @@ struct UIStrings {
     }
     /// AirPlay has found nothing for a while and AudioSync can't tell whether
     /// Local Network access is the reason.
-    let localNetworkHint = "If you expect AirPlay speakers, make sure this Mac is on the same network as them, and that AudioSync is allowed in System Settings → Privacy & Security → Local Network."
+    var localNetworkHint: String { localized("localNetworkHint", "If you expect AirPlay speakers, make sure this Mac is on the same network as them, and that AudioSync is allowed in System Settings → Privacy & Security → Local Network.") }
     /// The menu bar panel's one-line version of `localNetworkHint`.
-    let localNetworkHintShort = "Speakers missing? Check Local Network access."
+    var localNetworkHintShort: String { localized("localNetworkHintShort", "Speakers missing? Check Local Network access.") }
     /// macOS denies AudioSync Local Network access.
-    let localNetworkDenied = "AudioSync isn't allowed on the local network, so it can't find AirPlay speakers. Turn on AudioSync in System Settings → Privacy & Security → Local Network."
+    var localNetworkDenied: String { localized("localNetworkDenied", "AudioSync isn't allowed on the local network, so it can't find AirPlay speakers. Turn on AudioSync in System Settings → Privacy & Security → Local Network.") }
     /// The menu bar panel's one-line version of `localNetworkDenied`.
-    let localNetworkDeniedShort = "Local Network access is off for AudioSync."
+    var localNetworkDeniedShort: String { localized("localNetworkDeniedShort", "Local Network access is off for AudioSync.") }
     /// The hint's text in the window (`short`: in the menu bar panel); nil: none.
     func localNetworkHint(_ hint: LocalNetworkHint, short: Bool) -> String? {
         switch hint {
@@ -1689,10 +1685,9 @@ struct UIStrings {
         case .possible: return short ? localNetworkHintShort : localNetworkHint
         }
     }
-    let openLocalNetworkSettings = "Open Local Network Settings"
-    let launchAtLoginNeedsApproval = "Allow AudioSync in System Settings → General → Login Items & Extensions to finish turning on Launch at Login."
-
-    let syncAdjust = "Adjust sync"
+    var openLocalNetworkSettings: String { localized("openLocalNetworkSettings", "Open Local Network Settings") }
+    var launchAtLoginNeedsApproval: String { localized("launchAtLoginNeedsApproval", "Allow AudioSync in System Settings → General → Login Items & Extensions to finish turning on Launch at Login.") }
+    var syncAdjust: String { localized("syncAdjust", "Adjust sync") }
     /// The hint under a local speaker's delay field: what the value is
     /// relative to (S181). Without the Mac's built-in speakers listed, the
     /// values only count against each other.
@@ -1701,8 +1696,8 @@ struct UIStrings {
             + " Early? Raise it. Late? Lower it."
     }
     /// The AirPlay delay (S178, S181): one field, the user's extra delay A.
-    let airPlayDelay = "AirPlay Delay"
-    let airPlayDelayHint = "Extra delay for AirPlay speakers. Late? Raise it."
+    var airPlayDelay: String { localized("airPlayDelay", "AirPlay Delay") }
+    var airPlayDelayHint: String { localized("airPlayDelayHint", "Extra delay for AirPlay speakers. Late? Raise it.") }
     let millisecondsUnit = "ms"
 
     // MARK: Google Cast speakers
@@ -1753,7 +1748,7 @@ struct UIStrings {
         case .playing, .idle: return row.group.map(castGroupNote) ?? (row.manual ? castAddedByAddress : nil)
         }
     }
-    let castPaused = "Paused on the speaker"
+    var castPaused: String { localized("castPaused", "Paused on the speaker") }
     func castGroupNote(_ members: CastGroupMembers) -> String {
         switch members {
         case .notReported: return "Google Cast group"
@@ -1767,48 +1762,47 @@ struct UIStrings {
         return names.dropLast().joined(separator: ", ") + " and " + last
     }
     /// Under a Cast speaker's volume while it connects or plays.
-    let castMute = "Mute"
-    let castUnmute = "Unmute"
-    let castMuteHelp = "Mutes the speaker itself"
-    let castUnmuteHelp = "Unmutes the speaker itself"
-    let castResync = "Resync"
-    let castResyncHelp = "Restarts the stream, with a short gap, so this speaker plays at its offset again"
+    var castMute: String { localized("castMute", "Mute") }
+    var castUnmute: String { localized("castUnmute", "Unmute") }
+    var castMuteHelp: String { localized("castMuteHelp", "Mutes the speaker itself") }
+    var castUnmuteHelp: String { localized("castUnmuteHelp", "Unmutes the speaker itself") }
+    var castResync: String { localized("castResync", "Resync") }
+    var castResyncHelp: String { localized("castResyncHelp", "Restarts the stream, with a short gap, so this speaker plays at its offset again") }
     /// What VoiceOver reads for those buttons: the button's text, so Voice
     /// Control finds it by what it shows, then the speaker ("Mute, Kitchen").
     func castButtonLabel(_ text: String, name: String) -> String { "\(text), \(name)" }
 
     // A Google Cast speaker added by address when discovery can't find it (C18).
-    let castAddByAddress = "Add by Address…"
-    let castAddTitle = "Add a Cast Speaker by Address"
-    let castAddBody = "For a Google Cast speaker that doesn't show up.\nEnter its IP address or host name (add :port if it isn't 8009)."
-    let castAddField = "Address"
-    let castAddInvalid = "That isn't an IP address or host name. Check it and try again."
-    let castAddNotFound = "AudioSync couldn't find a speaker at that address. Check that it's on and try again."
+    var castAddByAddress: String { localized("castAddByAddress", "Add by Address…") }
+    var castAddTitle: String { localized("castAddTitle", "Add a Cast Speaker by Address") }
+    var castAddBody: String { localized("castAddBody", "For a Google Cast speaker that doesn't show up.\nEnter its IP address or host name (add :port if it isn't 8009).") }
+    var castAddField: String { localized("castAddField", "Address") }
+    var castAddInvalid: String { localized("castAddInvalid", "That isn't an IP address or host name. Check it and try again.") }
+    var castAddNotFound: String { localized("castAddNotFound", "AudioSync couldn't find a speaker at that address. Check that it's on and try again.") }
     /// The Add button and its spinner while the address is tried.
-    let castAddChecking = "Checking…"
+    var castAddChecking: String { localized("castAddChecking", "Checking…") }
     func castAddProblem(_ problem: CastAddProblem) -> String {
         switch problem {
         case .unreadable: return castAddInvalid
         case .notFound: return castAddNotFound
         }
     }
-    let castAdd = "Add"
-    let castRemove = "Remove"
+    var castAdd: String { localized("castAdd", "Add") }
+    var castRemove: String { localized("castRemove", "Remove") }
     /// Under the name of a speaker added by address until a search finds it.
-    let castAddedByAddress = "Added by address"
+    var castAddedByAddress: String { localized("castAddedByAddress", "Added by address") }
     /// The volume slider's hint when the device's volume can't be changed.
-    let castVolumeFixed = "This speaker's volume can't be changed from AudioSync."
+    var castVolumeFixed: String { localized("castVolumeFixed", "This speaker's volume can't be changed from AudioSync.") }
     /// Why a speaker's volume slider is dimmed, as its hint and tooltip; nil while it moves.
     func volumeLocked(enabled: Bool, cast: CastRow?) -> String? {
         if cast?.volumeFixed == true { return castVolumeFixed }
         if !enabled { return volumeSpeakerOff }
         return cast?.live == false ? castVolumeNotLive : nil
     }
-    let volumeSpeakerOff = "Turn this speaker on to change its volume."
-    let castVolumeNotLive = "This speaker's volume can be changed while AudioSync plays to it."
+    var volumeSpeakerOff: String { localized("volumeSpeakerOff", "Turn this speaker on to change its volume.") }
+    var castVolumeNotLive: String { localized("castVolumeNotLive", "This speaker's volume can be changed while AudioSync plays to it.") }
     /// Under a Cast speaker's delay field, in place of the sync hint (CAST_SPEC C74-C77).
-    let castSyncHint = "Set by ear. Check it each time it starts. Late? Raise it. Early? Lower it."
-
+    var castSyncHint: String { localized("castSyncHint", "Set by ear. Check it each time it starts. Late? Raise it. Early? Lower it.") }
     /// What Connected Speakers says about the network speakers it doesn't
     /// list: no AirPlay speaker (`airPlayNone`), then how the Google Cast
     /// search goes; nil when there is nothing to say. `hint`: the Local
@@ -1883,22 +1877,22 @@ struct UIStrings {
 
     // MARK: Equalizer
 
-    let equalizerTitle = "Equalizer"
-    let equalizerCustom = "Custom"
-    let equalizerReset = "Reset"
-    let equalizerPreamp = "Pre"
+    var equalizerTitle: String { localized("equalizerTitle", "Equalizer") }
+    var equalizerCustom: String { localized("equalizerCustom", "Custom") }
+    var equalizerReset: String { localized("equalizerReset", "Reset") }
+    var equalizerPreamp: String { localized("equalizerPreamp", "Pre") }
     func equalizerCaption(maxGain: Int) -> String { "±\(maxGain) dB · applied to every speaker" }
-    let equalizerPreampAccessibility = "Preamp"
+    var equalizerPreampAccessibility: String { localized("equalizerPreampAccessibility", "Preamp") }
     /// The label in front of the equalizer's picker of presets and saved curves.
-    let equalizerCurve = "Curve"
-    let equalizerSaveCurve = "Save Curve…"
+    var equalizerCurve: String { localized("equalizerCurve", "Curve") }
+    var equalizerSaveCurve: String { localized("equalizerSaveCurve", "Save Curve…") }
     func equalizerRenameCurve(_ name: String) -> String { "Rename “\(name)”…" }
     func equalizerDeleteCurve(_ name: String) -> String { "Delete “\(name)”" }
-    let saveCurveTitle = "Save Curve"
-    let saveCurveMessage = "Saves the ten bands under this name and replaces a curve with the same name. The preamp isn't saved."
-    let curveNameField = "Curve name"
-    let save = "Save"
-    let renameCurveTitle = "Rename Curve"
+    var saveCurveTitle: String { localized("saveCurveTitle", "Save Curve") }
+    var saveCurveMessage: String { localized("saveCurveMessage", "Saves the ten bands under this name and replaces a curve with the same name. The preamp isn't saved.") }
+    var curveNameField: String { localized("curveNameField", "Curve name") }
+    var save: String { localized("save", "Save") }
+    var renameCurveTitle: String { localized("renameCurveTitle", "Rename Curve") }
     func numberedCurve(_ n: Int) -> String { "Curve \(n)" }
     func curvesFull(_ n: Int) -> String { "You can keep up to \(n) saved curves. Delete one, then save again." }
     func curveNameTaken(_ name: String) -> String { "Another saved curve is already called “\(name)”." }
@@ -1958,38 +1952,38 @@ struct UIStrings {
 
     // MARK: Web remote
 
-    let webRemoteMenu = "Web Remote…"
-    let webRemoteTitle = "Web Remote"
-    let webRemoteSummary = "Control your speakers from a phone on the same network as this Mac."
-    let webRemoteAddressTitle = "Address"
+    var webRemoteMenu: String { localized("webRemoteMenu", "Web Remote…") }
+    var webRemoteTitle: String { localized("webRemoteTitle", "Web Remote") }
+    var webRemoteSummary: String { localized("webRemoteSummary", "Control your speakers from a phone on the same network as this Mac.") }
+    var webRemoteAddressTitle: String { localized("webRemoteAddressTitle", "Address") }
     /// Above the first address, then above the IP address after the Bonjour one.
-    let webRemoteAddressLabel = "On the phone, open"
-    let webRemoteIPLabel = "If that doesn't open, use"
-    let webRemoteFirewall = "Phone can't open it? Allow AudioSync in System Settings → Network → Firewall."
-    let webRemoteSetupTitle = "Set Up the Phone"
+    var webRemoteAddressLabel: String { localized("webRemoteAddressLabel", "On the phone, open") }
+    var webRemoteIPLabel: String { localized("webRemoteIPLabel", "If that doesn't open, use") }
+    var webRemoteFirewall: String { localized("webRemoteFirewall", "Phone can't open it? Allow AudioSync in System Settings → Network → Firewall.") }
+    var webRemoteSetupTitle: String { localized("webRemoteSetupTitle", "Set Up the Phone") }
     /// The accessibility name of the iPhone and Android choice above the steps.
-    let webRemotePhonePicker = "Phone"
+    var webRemotePhonePicker: String { localized("webRemotePhonePicker", "Phone") }
     let webRemoteIPhone = "iPhone"
     let webRemoteAndroid = "Android"
     func webRemoteStepNumber(_ number: Int) -> String { "\(number)." }
-    let webRemoteStepScan = "Scan the QR code with your phone's camera."
-    let webRemoteStepHomeIPhone = "In Safari, tap the options button, then Share, View More and Add to Home Screen."
-    let webRemoteStepHomeAndroid = "Add the page to your Home screen: in Chrome's menu, tap Add to Home screen or Install app."
-    let webRemoteStepOpen = "Open AudioSync from the new icon and enter the pairing code."
-    let webRemoteOrderIPhone = "Do step 2 first: a pairing made in Safari doesn't carry over to the Home Screen app."
-    let webRemoteOrderAndroid = "Do step 2 before you enter the code, so you pair in the app you'll use."
+    var webRemoteStepScan: String { localized("webRemoteStepScan", "Scan the QR code with your phone's camera.") }
+    var webRemoteStepHomeIPhone: String { localized("webRemoteStepHomeIPhone", "In Safari, tap the options button, then Share, View More and Add to Home Screen.") }
+    var webRemoteStepHomeAndroid: String { localized("webRemoteStepHomeAndroid", "Add the page to your Home screen: in Chrome's menu, tap Add to Home screen or Install app.") }
+    var webRemoteStepOpen: String { localized("webRemoteStepOpen", "Open AudioSync from the new icon and enter the pairing code.") }
+    var webRemoteOrderIPhone: String { localized("webRemoteOrderIPhone", "Do step 2 first: a pairing made in Safari doesn't carry over to the Home Screen app.") }
+    var webRemoteOrderAndroid: String { localized("webRemoteOrderAndroid", "Do step 2 before you enter the code, so you pair in the app you'll use.") }
     func webRemoteQRLabel(_ address: String) -> String { "QR code for \(address)" }
-    let webRemoteNoAddress = "This Mac has no address on a home network right now. Connect it to your Wi-Fi or Ethernet network."
-    let webRemoteCodeTitle = "Pairing Code"
+    var webRemoteNoAddress: String { localized("webRemoteNoAddress", "This Mac has no address on a home network right now. Connect it to your Wi-Fi or Ethernet network.") }
+    var webRemoteCodeTitle: String { localized("webRemoteCodeTitle", "Pairing Code") }
     /// Spaced out so VoiceOver reads the digits one by one.
     func webRemoteCodeLabel(_ code: String) -> String {
         "Pairing code " + code.map(String.init).joined(separator: " ")
     }
-    let webRemoteCodeNote = "Each code works once, for 10 minutes. New Code makes a fresh one."
-    let webRemoteCodeExpired = "This code has expired. Click New Code to pair another phone."
-    let webRemoteLocked = "Pairing is locked after too many wrong codes. Click New Code to unlock it."
-    let webRemoteNewCode = "New Code"
-    let webRemoteDevicesTitle = "Paired Devices"
+    var webRemoteCodeNote: String { localized("webRemoteCodeNote", "Each code works once, for 10 minutes. New Code makes a fresh one.") }
+    var webRemoteCodeExpired: String { localized("webRemoteCodeExpired", "This code has expired. Click New Code to pair another phone.") }
+    var webRemoteLocked: String { localized("webRemoteLocked", "Pairing is locked after too many wrong codes. Click New Code to unlock it.") }
+    var webRemoteNewCode: String { localized("webRemoteNewCode", "New Code") }
+    var webRemoteDevicesTitle: String { localized("webRemoteDevicesTitle", "Paired Devices") }
     func webRemoteDevices(_ count: Int) -> String {
         switch count {
         case 0: return "No paired devices"
@@ -1997,11 +1991,11 @@ struct UIStrings {
         default: return "\(count) paired devices"
         }
     }
-    let webRemoteForgetAll = "Forget All Remote Devices"
-    let webRemoteForgetFailed = "AudioSync couldn't save the paired devices list, so they come back after a restart.\nClick Forget All Remote Devices again."
-    let webRemotePort = "Port"
-    let webRemoteUsePort = "Use Port"
-    let webRemotePortRange = "Enter a port from 1024 to 65535."
+    var webRemoteForgetAll: String { localized("webRemoteForgetAll", "Forget All Remote Devices") }
+    var webRemoteForgetFailed: String { localized("webRemoteForgetFailed", "AudioSync couldn't save the paired devices list, so they come back after a restart.\nClick Forget All Remote Devices again.") }
+    var webRemotePort: String { localized("webRemotePort", "Port") }
+    var webRemoteUsePort: String { localized("webRemoteUsePort", "Use Port") }
+    var webRemotePortRange: String { localized("webRemotePortRange", "Enter a port from 1024 to 65535.") }
     func webRemotePortInUse(_ port: Int) -> String {
         "Another app uses port \(port), so the web remote can't start. Enter another port and click Use Port."
     }
@@ -2009,10 +2003,10 @@ struct UIStrings {
         "AudioSync couldn't open port \(port) on this Mac, so the web remote can't start. "
             + "Enter another port and click Use Port."
     }
-    let webRemoteStartFailed = "The web remote couldn't start. Turn it off and on again."
-    let webRemotePlainHTTP = "The page uses plain HTTP, so use the web remote only on your home network."
+    var webRemoteStartFailed: String { localized("webRemoteStartFailed", "The web remote couldn't start. Turn it off and on again.") }
+    var webRemotePlainHTTP: String { localized("webRemotePlainHTTP", "The page uses plain HTTP, so use the web remote only on your home network.") }
     /// On the phone, under a speaker that asks for a code AudioSync doesn't keep.
-    let remoteTurnOnInApp = "Asks for a code: turn it on in AudioSync on the Mac"
+    var remoteTurnOnInApp: String { localized("remoteTurnOnInApp", "Asks for a code: turn it on in AudioSync on the Mac") }
     /// A zone or preset turned on from the phone left out a speaker that asks
     /// for a code: its prompt would wait on the Mac with nobody there.
     func remotePairFirst(_ speaker: String) -> String { "\(speaker) stayed off. Pair it on this Mac first." }
