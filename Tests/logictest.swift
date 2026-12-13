@@ -19113,11 +19113,15 @@ do {
             && gearMenu.contains("MenuAction.item(t.settingsMenu) { model.actions.openSettings() }")
             && source("AppDelegate+Windows.swift").contains("a.openSettings = { [weak self] in self?.openSettingsWindow() }"),
           "menus: Settings… (Command-comma) in the AudioSync menu and in the gear menu open the Settings window")
-    check(count("app.addItem(", in: appMenu) - count("app.addItem(.separator())", in: appMenu) == 8
+    check(count("app.addItem(", in: appMenu) - count("app.addItem(.separator())", in: appMenu) == 9
+            && appMenu.contains("item(t.uninstallApp, #selector(AppDelegate.uninstallAudioSync(_:)))")
             && !appMenu.contains("t.appearance") && !appMenu.contains("t.launchAtLogin")
             && !appMenu.contains("t.switchToSystemWhenSourceQuits") && !appMenu.contains("t.setupMenu")
             && !appMenu.contains("menuCheckUpdatesAutomatically"),
-          "AudioSync menu: 8 items, the choices and Set Up Permissions… now in Settings")
+          "AudioSync menu: 9 items including Uninstall, the choices and Set Up Permissions… now in Settings")
+    check(settings.contains("Button(t.uninstallApp, role: .destructive) { model.actions.uninstall() }")
+            && source("AppDelegate+Windows.swift").contains("a.uninstall = { [weak self] in self?.uninstallAudioSync(nil) }"),
+          "Settings: the destructive Uninstall button reaches the same app delegate action")
     check(settings.contains("Button(t.menuCheckForUpdates) { AppUpdater.checkForUpdates() }"),
           "Settings: the Updates box's Check for Updates… button checks for updates")
     check(count("MenuAction.item(", in: gearMenu) == 5
@@ -20414,10 +20418,11 @@ do {
     let houseEqualizer = (try? String(contentsOfFile: "Sources/AudioSync/EqualizerWindow.swift", encoding: .utf8)) ?? ""
     let houseHint = houseMain.components(separatedBy: "private struct LocalNetworkHintView").dropFirst().first?
         .components(separatedBy: "\n}\n").first ?? ""
-    check(houseSettings.components(separatedBy: ".buttonStyle(HouseButtonStyle(").count == 5
+    check(houseSettings.components(separatedBy: ".buttonStyle(HouseButtonStyle(").count == 6
+            && houseSettings.contains("Button(t.uninstallApp, role: .destructive) { model.actions.uninstall() }\n                        .buttonStyle(HouseButtonStyle())")
             && houseHint.contains(".buttonStyle(HouseButtonStyle(small: true))")
             && houseMain.components(separatedBy: ".buttonStyle(HouseButtonStyle(small: true))").count == 3,
-          "settings and main window source: Check for Updates, Check Setup, Open Settings, Unhide, Open Local Network Settings and Add by Address use the house button")
+          "settings and main window source: Check for Updates, Check Setup, Open Settings, Unhide, Uninstall, Open Local Network Settings and Add by Address use the house button")
     check(!houseZones.contains("NSAlert()") && houseZones.contains(".startRename(")
             && !houseEqualizer.contains("promptSaveCurve") && houseEqualizer.contains("InPlaceName.applied("),
           "zone and equalizer source: a new zone and a saved curve are named in place, with no name alert")
