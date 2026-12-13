@@ -592,10 +592,10 @@ fn ptp_cells_pass_only_on_the_timing_path_they_name() {
     let retried = run(&[("NTP", 501), ("PTP", 200)]);
     let direct = run(&[("PTP", 200)]);
     assert_eq!(
-        cells::ptp_first(&retried).line(),
-        "PTP.first PASS    session SETUP NTP 501/PTP 200, 1 SETPEERS, playing"
+        cells::ptp_first(&direct).line(),
+        "PTP.first PASS    session SETUP PTP 200, 1 SETPEERS, playing"
     );
-    assert_eq!(cells::ptp_first(&direct).status, Status::Fail);
+    assert_eq!(cells::ptp_first(&retried).status, Status::Fail);
     for cell in [cells::ptp_gone(&direct), cells::ptp_remember(&direct)] {
         assert_eq!(cell.status, Status::Pass, "{}", cell.line());
     }
@@ -615,7 +615,9 @@ fn ptp_cells_pass_only_on_the_timing_path_they_name() {
         ..direct
     };
     for broken in [unsupported, no_peers, silent] {
+        assert_eq!(cells::ptp_first(&broken).status, Status::Fail);
         assert_eq!(cells::ptp_gone(&broken).status, Status::Fail);
+        assert_eq!(cells::ptp_remember(&broken).status, Status::Fail);
     }
 }
 

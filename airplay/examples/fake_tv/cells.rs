@@ -467,9 +467,9 @@ fn ptp_cell(id: &'static str, run: &PtpRun, expected: &[(&str, u16)]) -> Cell {
 }
 
 /// PTP.first, a television that times with PTP only: its first switch-on
-/// asks for NTP, takes the 501 and plays on one PTP retry (P157, P165).
+/// asks for PTP and plays without an NTP probe (P157, P165).
 pub fn ptp_first(run: &PtpRun) -> Cell {
-    ptp_cell("PTP.first", run, &[("NTP", 501), ("PTP", 200)])
+    ptp_cell("PTP.first", run, &[("PTP", 200)])
 }
 
 /// PTP.gone: the television went away mid-stream and came back; the

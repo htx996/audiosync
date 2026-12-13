@@ -725,7 +725,7 @@ fn ptp_play(tv: &Tv, host: &mut Host, key: &DeviceKey, since: Instant, peers: us
 
 /// The PTP cells: the first switch-on of the PTP-only television, the
 /// television gone mid-stream and back, and a new sender handed the
-/// timing entry the first one stored.
+/// timing entry learned after an explicit NTP refusal.
 fn ptp(tv: Tv) -> [Cell; 3] {
     let mut host = Host::start();
     let device = tv.device();
@@ -735,18 +735,14 @@ fn ptp(tv: Tv) -> [Cell; 3] {
         .add_speaker(device.clone(), SpeakerOptions::new(volume_for_row(20)));
     ptp_play(&tv, &mut host, &key, since, 0);
     let first = ptp_run(&tv, &host, &key, 0, since);
-    let stored = host
-        .events
-        .seen
-        .iter()
-        .rev()
-        .find_map(|(_, event)| match event {
-            SenderEvent::Speaker {
-                key: k,
-                event: SpeakerEvent::TimingRemembered(memory),
-            } if *k == key => Some(memory.clone()),
-            _ => None,
-        });
+    // Accepting the preferred PTP timing does not prove that NTP is refused.
+    assert!(
+        !host.events_since(&key, since).iter().any(|event| matches!(
+            event,
+            SpeakerEvent::TimingRemembered(_)
+        )),
+        "PTP-first success must not create a PTP-only timing entry"
+    );
 
     host.run(Some(&key), Duration::from_secs(1));
     let since = Instant::now();
@@ -765,12 +761,49 @@ fn ptp(tv: Tv) -> [Cell; 3] {
     let gone = ptp_run(&tv, &host, &key, 0, since);
     host.sender.shutdown();
 
+    // Learn a genuine timing entry: refuse the first PTP request once,
+    // refuse NTP (this PTP-only TV does so), then accept the PTP retry.
+    // P217 must not be tested by passing None as the remembered entry.
+    let mut probe = Host::start();
+    let from = tv.server.fake().requests.len();
+    let peers = tv.count("SETPEERS");
+    let since = Instant::now();
+    tv.server
+        .fake()
+        .status_once
+        .insert("SETUP session".to_owned(), 501);
+    probe
+        .sender
+        .add_speaker(device.clone(), SpeakerOptions::new(volume_for_row(20)));
+    ptp_play(&tv, &mut probe, &key, since, peers);
+    let learned = ptp_run(&tv, &probe, &key, from, since);
+    assert_eq!(
+        learned.setups,
+        [
+            ("PTP".to_owned(), 501),
+            ("NTP".to_owned(), 501),
+            ("PTP".to_owned(), 200),
+        ],
+        "the stored entry must follow an explicit NTP refusal"
+    );
+    assert!(learned.playing && !learned.unsupported);
+    let stored = probe
+        .events_since(&key, since)
+        .into_iter()
+        .find_map(|event| match event {
+            SpeakerEvent::TimingRemembered(memory) => Some(memory),
+            _ => None,
+        })
+        .expect("a timing entry after an NTP refusal");
+    assert_eq!(stored.timing, audiosync_airplay::ap2::Timing::Ptp);
+    probe.sender.shutdown();
+
     let mut again = Host::start();
     let from = tv.server.fake().requests.len();
     let peers = tv.count("SETPEERS");
     let since = Instant::now();
     let mut options = SpeakerOptions::new(volume_for_row(20));
-    options.timing = stored;
+    options.timing = Some(stored);
     again.sender.add_speaker(device, options);
     ptp_play(&tv, &mut again, &key, since, peers);
     let remember = ptp_run(&tv, &again, &key, from, since);
