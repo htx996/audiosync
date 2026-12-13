@@ -86,7 +86,7 @@ struct MasterUnmute {
 /// What moved the master volume, named in the debug log with the same words
 /// as on Windows and Linux.
 enum MasterSource: String {
-    case key, mute, slider, remote, preset, restore
+    case key, mute, slider, remote, preset, restore, system
 }
 
 /// A master move for the debug log, one line per drag or held key: from

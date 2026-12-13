@@ -2573,7 +2573,7 @@ struct SpeakerRow: View {
             if let ms = model.savedDelay(of: speaker.id) {
                 VStack(alignment: .leading, spacing: 8) {
                     SyncControls(model: model, id: speaker.id,
-                                 kind: speaker.isCast ? .cast : .offset(hasReference: model.hasLocalReference), ms: ms,
+                                 kind: speaker.isCast ? .cast : speaker.isAirPlay ? .airPlaySpeaker : .offset(hasReference: model.hasLocalReference), ms: ms,
                                  label: t.delay(of: speaker.name), text: t, draft: model.draft(for: speaker.id),
                                  escape: {
                         // Dropped first: the field losing the focus would apply it.
@@ -2581,11 +2581,12 @@ struct SpeakerRow: View {
                         delayFocused = true
                     }) { ms in
                         if speaker.isCast { model.actions.setCastOffset(speaker.id, ms) }
+                        else if speaker.isAirPlay { model.actions.setAirPlayManualOffset(speaker.id, ms) }
                         else { model.actions.setLocalOffset(speaker.id, ms) }
                     }
                     .padding(.leading, 44)
                     // A Cast speaker's timing isn't known to the microphone sweep's model.
-                    if !speaker.isCast {
+                    if !speaker.isCast && !speaker.isAirPlay {
                         CalibrationControl(model: model, id: speaker.id, name: speaker.name, speakerOn: speaker.enabled,
                                            leftOut: speaker.calibrationLeftOut)
                             .padding(.leading, 44)
@@ -3400,6 +3401,8 @@ struct SyncControls: View {
         case offset(hasReference: Bool)
         /// The AirPlay delay, 0 to 20 000 ms (S178).
         case airPlay
+        /// Extra delay of an individual AirPlay speaker, 0 to 2000 ms.
+        case airPlaySpeaker
         /// A Google Cast speaker's offset, set by ear, 0 to 20 000 ms (CAST_SPEC C74-C77).
         case cast
     }
@@ -3543,6 +3546,7 @@ struct SyncControls: View {
         switch kind {
         case .offset(let hasReference): return text.offsetHint(hasReference: hasReference)
         case .airPlay: return text.airPlayDelayHint
+        case .airPlaySpeaker: return text.airPlaySpeakerDelayHint
         case .cast: return text.castSyncHint
         }
     }
@@ -3552,6 +3556,7 @@ struct SyncControls: View {
         switch kind {
         case .offset: return LocalDelay.sanitizedOffset(typed)
         case .airPlay: return LocalDelay.sanitizedAdjustment(typed)
+        case .airPlaySpeaker: return typed.isFinite ? min(2000, max(0, typed.rounded())) : nil
         case .cast: return CastModel.clampedOffset(typed)
         }
     }
@@ -3560,7 +3565,7 @@ struct SyncControls: View {
     private func shown(_ value: Double) -> String {
         switch kind {
         case .offset: return text.offsetNumber(value)
-        case .airPlay, .cast: return String(Int(value.rounded()))
+        case .airPlay, .airPlaySpeaker, .cast: return String(Int(value.rounded()))
         }
     }
 

@@ -70,9 +70,9 @@ struct UIStrings {
     var refreshDevices: String { localized("refreshDevices", "Refresh Devices") }
     var showVirtualDevices: String { localized("showVirtualDevices", "Show Virtual Devices") }
     var volumeKeys: String { localized("volumeKeys", "Volume Keys Control AudioSync") }
-    var volumeKeysOn: String { localized("volumeKeysOn", "While streaming is on, the volume keys change AudioSync's master volume.") }
+    var volumeKeysOn: String { localized("volumeKeysOn", "While streaming is on, volume keys and changes to the Mac's default output volume control AudioSync's master volume.") }
     var volumeKeysOff: String { localized("volumeKeysOff", "When this is off, they change the Mac's volume as usual.") }
-    var volumeKeysNeedAccess: String { localized("volumeKeysNeedAccess", "The keys stay with macOS until AudioSync has Accessibility access.") }
+    var volumeKeysNeedAccess: String { localized("volumeKeysNeedAccess", "Keyboard interception needs Accessibility access. System output volume changes can still control the master.") }
     /// The label of the level pop-up a volume key shows.
     var volumePopupName: String { localized("volumePopupName", "AudioSync master volume") }
     func volumePopupLevel(_ level: Double) -> String { "\(Int(level.rounded()))%" }
@@ -1697,7 +1697,8 @@ struct UIStrings {
     }
     /// The AirPlay delay (S178, S181): one field, the user's extra delay A.
     var airPlayDelay: String { localized("airPlayDelay", "AirPlay Delay") }
-    var airPlayDelayHint: String { localized("airPlayDelayHint", "Extra delay for AirPlay speakers. Late? Raise it.") }
+    var airPlayDelayHint: String { localized("airPlayDelayHint", "Extra delay for all AirPlay speakers.") }
+    var airPlaySpeakerDelayHint: String { localized("airPlaySpeakerDelayHint", "Extra delay for this speaker only. Early? Raise it. Late? Lower it.") }
     let millisecondsUnit = "ms"
 
     // MARK: Google Cast speakers

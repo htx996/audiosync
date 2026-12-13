@@ -400,6 +400,7 @@ extension AppDelegate {
         a.setLocalVolume = { [weak self] uid, position in self?.setLocalVolume(uid, position) }
         a.localVolumeSettled = { [weak self] uid in self?.logLocalVolume(uid) }
         a.setLocalOffset = { [weak self] uid, ms in self?.setLocalOffset(uid, ms) }
+        a.setAirPlayManualOffset = { [weak self] id, ms in self?.setAirPlayManualOffset(id, ms) }
         a.calibrate = { [weak self] uid in self?.startCalibration(uid) }
         a.cancelCalibration = { [weak self] in self?.cancelCalibration() }
         a.calibrateAll = { [weak self] in self?.startCalibrateAll() }
@@ -799,7 +800,7 @@ extension AppDelegate {
                                     tag: .airplay,
                                     enabled: enabledAirPlay.contains(id),
                                     volume: airPlayRowLevel(id),
-                                    offsetMs: nil,
+                                    offsetMs: airPlayManualOffsets[id] ?? 0,
                                     autoConnect: autoConnect.contains(SpeakerKey.make(id: id, airplay: true)),
                                     availability: receiver.flatMap { native?.targetCantPlay($0) }.map(SpeakerAvailability.cantPlay)
                                         ?? SpeakerAvailability(airplayAccess[id] ?? .open,

@@ -6,6 +6,7 @@ extension AppDelegate {
     /// From every model update: the tap runs exactly while the keys are taken
     /// and macOS allows it. True while the switch waits on Accessibility access.
     func followVolumeKeys() -> Bool {
+        followSystemOutputVolume()
         let trusted = volumeKeyTap != nil || AXIsProcessTrusted()
         let wanted = VolumeKeys.taken(switchOn: volumeKeys, streaming: engine.isRunning) && trusted
         if wanted, volumeKeyTap == nil, !volumeKeyTapRefused {
@@ -23,6 +24,43 @@ extension AppDelegate {
             }
         }
         return volumeKeys && !trusted
+    }
+
+    /// Follow Control Center and other changes to the default output even
+    /// when the keyboard event tap is unavailable. Establish a baseline on
+    /// start/device change; never overwrite the user's saved master at launch.
+    private func followSystemOutputVolume() {
+        guard volumeKeys, engine.isRunning else {
+            systemVolumeFollowTimer?.invalidate()
+            systemVolumeFollowTimer = nil
+            systemVolumeSample = nil
+            return
+        }
+        guard systemVolumeFollowTimer == nil else { return }
+        sampleSystemOutputVolume(apply: false)
+        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+            self?.sampleSystemOutputVolume(apply: true)
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        systemVolumeFollowTimer = timer
+    }
+
+    func sampleSystemOutputVolume(apply: Bool) {
+        guard volumeKeys, engine.isRunning, let device = devices.defaultOutputDevice() else {
+            systemVolumeSample = nil
+            return
+        }
+        let reading = deviceVolumes.read(device.id)
+        guard let volume = reading.volume, volume.isFinite else {
+            systemVolumeSample = nil
+            return
+        }
+        let muted = reading.muted == true
+        let previous = systemVolumeSample
+        systemVolumeSample = (device.uid, volume, muted)
+        guard apply, let previous, previous.uid == device.uid,
+              abs(previous.volume - volume) > 0.0001 || previous.muted != muted else { return }
+        setMasterVolume(muted ? 0 : volume * 100, by: .system)
     }
 
     func setVolumeKeys(_ on: Bool) {

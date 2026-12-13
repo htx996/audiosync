@@ -60,6 +60,7 @@ extension AppDelegate {
         if deviceVolumes.muted(device.id) { deviceVolumes.unmute(device.id) }
         guard deviceVolumes.setLevel(device.id, level) else { return false }
         localVolumeMemory.chosen(uid, level: level)
+        sampleSystemOutputVolume(apply: false)
         if save { saveLocalVolumes() }
         return true
     }
@@ -74,6 +75,7 @@ extension AppDelegate {
         for (uid, device) in outputs.sorted(by: { $0.key < $1.key }) where !localVolumeMemory.playing.contains(uid) {
             guard let level = localVolumeMemory.switchedOn(uid, current: deviceVolumes.level(device)) else { continue }
             if deviceVolumes.setLevel(device, level) {
+                sampleSystemOutputVolume(apply: false)
                 DebugTrace.log("[AudioSync] output \(uid) macOS volume set to its remembered \(Int((level * 100).rounded()))%")
             } else {
                 localVolumeMemory.refused(uid)
@@ -99,6 +101,7 @@ extension AppDelegate {
             guard localOrder.contains(uid), let device = localDevices[uid] else { continue }
             guard let level = localVolumeMemory.switchedOff(uid) else { continue }
             let done = deviceVolumes.setLevel(device.id, level)
+            sampleSystemOutputVolume(apply: false)
             DebugTrace.log("[AudioSync] output \(uid) macOS volume put back to \(Int((level * 100).rounded()))%"
                 + (done ? "" : ": refused"))
         }

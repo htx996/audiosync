@@ -674,6 +674,11 @@ final class NowPlayingMonitor {
             var next = Self.pick(found: found, paused: paused, lastPlayed: lastPlayed, other: other)
             if var t = next, t.commands == nil {
                 (t.artwork, t.artPending) = self.artwork(for: t)
+                if t.artwork == nil {
+                    let fallback = self.adapterArtwork(for: t)
+                    t.artwork = fallback.image
+                    t.artPending = fallback.image == nil && (t.artPending || fallback.pending)
+                }
                 next = t
                 self.scripts.async { [t] in self.readAhead(after: t) }
             }
@@ -853,18 +858,29 @@ final class NowPlayingMonitor {
               Self.adapterFollows(read.track.bundleID, source: source)
         else { return nil }
         var t = read.track
-        let key = "\(t.bundleID)|\(t.title)|\(t.artist)|\(t.album)"
-        let cached = artworkCache.image(track: key, address: nil)
-        t.artwork = cached
-        // The cover is several hundred KB of base64, so it is read only for a new item.
-        if adapterArt.wants(key, cached: cached != nil), let withArt = adapter.run(["get"]),
-           let again = NowPlayingAdapter.reading(withArt, readAt: readAt, appName: { $0 }),
+        let cover = adapterArtwork(for: t)
+        t.artwork = cover.image
+        t.artPending = cover.pending
+        return t
+    }
+
+    /// Prefer the real current cover. Match the item before accepting artwork
+    /// from MediaRemote, including when a scripted player could not supply it.
+    private func adapterArtwork(for t: Track) -> (image: NSImage?, pending: Bool) {
+        guard let adapter else { return (nil, false) }
+        let key = "adapter|\(t.bundleID)|\(t.songID)|\(t.title)|\(t.artist)|\(t.album)"
+        if let cached = artworkCache.image(track: key, address: nil) { return (cached, false) }
+        guard adapterArt.wants(key, cached: false) else { return (nil, false) }
+        if let output = adapter.run(["get"]),
+           let again = NowPlayingAdapter.reading(output, readAt: ProcessInfo.processInfo.systemUptime, appName: { $0 }),
            again.track.bundleID == t.bundleID, again.track.title == t.title,
+           again.track.artist == t.artist,
+           (again.track.album.isEmpty || t.album.isEmpty || again.track.album == t.album),
            let art = again.art, let image = Self.cover(art) {
             artworkCache.store(image, track: key, address: nil)
-            t.artwork = image
+            return (image, false)
         }
-        return t
+        return (nil, true)
     }
 
     /// The track's cover, and whether one is still on its way.

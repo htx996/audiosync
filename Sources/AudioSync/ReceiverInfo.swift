@@ -45,7 +45,7 @@ struct ReceiverInfo: Equatable {
         if let track, track.isPlaying || source.bundleID == track.bundleID
             || (source == .system && track.bundleID == lastPlayed) {
             let artwork: Artwork = track.artwork != nil ? .track
-                : track.bundleID == NowPlayingMonitor.spotify ? .wait : .neutral
+                : (track.artPending || track.bundleID == NowPlayingMonitor.spotify) ? .wait : .neutral
             return ReceiverInfo(fields: .init(title: track.title, artist: track.artist, album: track.album),
                                 artwork: artwork, position: track.position)
         }

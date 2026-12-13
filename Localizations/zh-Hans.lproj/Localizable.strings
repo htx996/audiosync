@@ -14,9 +14,9 @@
 "refreshDevices" = "刷新设备";
 "showVirtualDevices" = "显示虚拟设备";
 "volumeKeys" = "使用音量键控制 AudioSync";
-"volumeKeysOn" = "串流开启时，音量键调整 AudioSync 的主音量。";
+"volumeKeysOn" = "串流开启时，音量键和 Mac 默认输出音量的变化均可调整 AudioSync 的主音量。";
 "volumeKeysOff" = "关闭时，音量键照常调整 Mac 的音量。";
-"volumeKeysNeedAccess" = "授予 AudioSync 辅助功能权限后才能使用音量键。";
+"volumeKeysNeedAccess" = "拦截键盘音量键需要辅助功能权限；系统输出音量变化仍可调整主音量。";
 "volumePopupName" = "AudioSync 主音量";
 "appearance" = "外观";
 "masterVolumeTitle" = "主音量";
@@ -281,7 +281,8 @@
 "launchAtLoginNeedsApproval" = "请在系统设置 → 通用 → 登录项与扩展中允许 AudioSync，以完成登录时启动设置。";
 "syncAdjust" = "调整同步";
 "airPlayDelay" = "AirPlay 延迟";
-"airPlayDelayHint" = "AirPlay 扬声器的额外延迟。播放过晚？增大此值。";
+"airPlayDelayHint" = "所有 AirPlay 扬声器的共同额外延迟。";
+"airPlaySpeakerDelayHint" = "仅补偿此音箱的延迟。播放偏早？增大此值；偏晚？减小此值。";
 "castPaused" = "扬声器已暂停";
 "castMute" = "静音";
 "castUnmute" = "取消静音";

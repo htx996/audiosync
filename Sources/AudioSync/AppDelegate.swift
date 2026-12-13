@@ -173,6 +173,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// A level set on an AirPlay speaker while its k was 0, by output ID,
     /// which its row shows until s or its zone moves (S290).
     var airplayHeldLevel: [String: Double] = [:]
+    /// Additional nonnegative delay per AirPlay row, on top of automatic compensation.
+    var airPlayManualOffsets: [String: Double] = [:] {
+        didSet {
+            if airPlayManualOffsets != oldValue {
+                store.save(levels: airPlayManualOffsets, forKey: "forkAirPlayManualOffsets")
+            }
+        }
+    }
     var airPlayVolumeLog = RemoteVolumeLog()
     var groups: [SpeakerGroup] {
         didSet { if groups != oldValue { store.save(groups: groups) } }
@@ -227,6 +235,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     var volumeKeyTap: VolumeKeyTap?
     /// macOS refused the tap while the keys were wanted; tried again once they aren't.
     var volumeKeyTapRefused = false
+    var systemVolumeFollowTimer: Timer?
+    var systemVolumeSample: (uid: String, volume: Double, muted: Bool)?
     lazy var levelPopup = LevelPopup(text: text)
     var appearance: AppAppearance {
         didSet {
@@ -411,6 +421,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         releaseWhenQuiet = saved.releaseWhenQuiet
         releaseMinutes = saved.releaseMinutes
         super.init()
+        airPlayManualOffsets = AppSettings.levels(store.read("forkAirPlayManualOffsets")) {
+            min(2000, max(0, $0))
+        }
         // didSet doesn't run in init, so the moved Cast names are saved here, once.
         if speakerNames != saved.speakerNames { store.save(speakerNames: speakerNames) }
         _ = castModel.setZones(SpeakerZone.volumes(zones, kind: .cast))
