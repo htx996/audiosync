@@ -51,7 +51,7 @@ final class NowPlayingMonitor {
             a.bundleID == b.bundleID && a.title == b.title && a.artist == b.artist
                 && a.album == b.album && a.isPlaying == b.isPlaying && a.playerState == b.playerState
                 && a.shuffle == b.shuffle && a.repeatMode == b.repeatMode && a.commands == b.commands
-                && (a.artwork == nil) == (b.artwork == nil)
+                && a.artwork === b.artwork && a.songID == b.songID && a.artPending == b.artPending
         }
     }
 
@@ -892,7 +892,14 @@ final class NowPlayingMonitor {
     }
 
     private func youkuReading(pid: pid_t) -> Track? {
-        guard AXIsProcessTrusted(), AudioProcesses.hasRunningOutput(appPID: pid) else { return nil }
+        guard AXIsProcessTrusted() else {
+            artLog("Now Playing Youku: Accessibility access is missing")
+            return nil
+        }
+        guard AudioProcesses.hasRunningOutput(appPID: pid) else {
+            artLog("Now Playing Youku: no active Core Audio output was found")
+            return nil
+        }
         let app = AXUIElementCreateApplication(pid)
         _ = AXUIElementSetMessagingTimeout(app, 0.5)
         var value: CFTypeRef?
@@ -907,6 +914,7 @@ final class NowPlayingMonitor {
         // Multiple different video windows are ambiguous; show no guessed item.
         guard Set(titles).count == 1, let title = titles.first else { return nil }
         let picture = localYoukuArtwork(title: title)
+        artLog("Now Playing Youku: \(title), \(picture == nil ? "no local cover" : "local cover found")")
         return Track(bundleID: Self.youkuBundleID, appName: "优酷", title: title, artist: "优酷",
                      album: "", isPlaying: true, artwork: picture, songID: title, commands: [])
     }

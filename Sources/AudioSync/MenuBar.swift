@@ -161,7 +161,6 @@ final class AppModel: ObservableObject {
         var setLocalVolume: (String, Double) -> Void = { _, _ in }
         var localVolumeSettled: (String) -> Void = { _ in }
         var setLocalOffset: (String, Double) -> Void = { _, _ in }
-        var setAirPlayManualOffset: (String, Double) -> Void = { _, _ in }
         var setAirPlayDelay: (Double) -> Void = { _ in }
         var setCastEnabled: (String, Bool, StartOrigin) -> Void = { _, _, _ in }
         /// The device's own volume, slider position 0 to 100.
@@ -484,11 +483,11 @@ final class AppModel: ObservableObject {
     }
     func savedDelayText(of id: String) -> String? {
         // A Cast offset is a wait, never below 0, so it has no sign.
-        if let ms = (cast + airplay).first(where: { $0.id == id })?.offsetMs { return text.delayValue(ms: ms) }
+        if let castMs = cast.first(where: { $0.id == id })?.offsetMs { return text.delayValue(ms: castMs) }
         return DelayBadge.text(of: id, airPlayID: AirPlayDelayRow.id, airPlayMs: airPlayExtraMs, rows: delayRows, text: text)
     }
     private var delayRows: [(id: String, offsetMs: Double?)] {
-        (local + cast + airplay).map { (id: $0.id, offsetMs: $0.offsetMs) }
+        (local + cast).map { (id: $0.id, offsetMs: $0.offsetMs) }
     }
     /// Bumped every time the menu bar panel opens, so its rows start fresh
     /// (a row the pointer was over when the panel closed never got a hover exit).

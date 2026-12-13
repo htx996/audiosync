@@ -1697,8 +1697,7 @@ struct UIStrings {
     }
     /// The AirPlay delay (S178, S181): one field, the user's extra delay A.
     var airPlayDelay: String { localized("airPlayDelay", "AirPlay Delay") }
-    var airPlayDelayHint: String { localized("airPlayDelayHint", "Extra delay for all AirPlay speakers.") }
-    var airPlaySpeakerDelayHint: String { localized("airPlaySpeakerDelayHint", "Extra delay for this speaker only. Early? Raise it. Late? Lower it.") }
+    var airPlayDelayHint: String { localized("airPlayDelayHint", "Extra delay for AirPlay speakers. Late? Raise it.") }
     let millisecondsUnit = "ms"
 
     // MARK: Google Cast speakers

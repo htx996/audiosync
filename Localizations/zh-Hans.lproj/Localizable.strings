@@ -281,8 +281,7 @@
 "launchAtLoginNeedsApproval" = "请在系统设置 → 通用 → 登录项与扩展中允许 AudioSync，以完成登录时启动设置。";
 "syncAdjust" = "调整同步";
 "airPlayDelay" = "AirPlay 延迟";
-"airPlayDelayHint" = "所有 AirPlay 扬声器的共同额外延迟。";
-"airPlaySpeakerDelayHint" = "仅补偿此音箱的延迟。播放偏早？增大此值；偏晚？减小此值。";
+"airPlayDelayHint" = "AirPlay 扬声器的额外延迟。播放过晚？增大此值。";
 "castPaused" = "扬声器已暂停";
 "castMute" = "静音";
 "castUnmute" = "取消静音";

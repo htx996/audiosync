@@ -39,7 +39,6 @@ extension AppDelegate {
         let native = NativeAirPlay(
             onChange: { [weak self] change in self?.nativeReceiverChanged(change) },
             onEvent: { [weak self] event, outcome in self?.nativeSpeakerEvent(event, outcome) })
-        native.setManualOffsets(airPlayManualOffsets)
         native.onRemote = { [weak self] command in self?.sendTransport(command) }
         native.onOffsetsMoved = { [weak self] in self?.syncNetworkHoldBacks() }   // the AirPlay-ahead amount (S401)
         native.demandPeak = { [weak self] in self?.engine.takeDemandPeak() }
@@ -553,15 +552,6 @@ extension AppDelegate {
         }
         turnOffAppearedAsking(appeared?.asking ?? [])
         autoConnect((appeared?.joinable ?? []).map { SpeakerKey.make(id: $0, airplay: true) })
-    }
-
-    /// The user delays an early AirPlay receiver independently of the others.
-    func setAirPlayManualOffset(_ id: String, _ ms: Double) {
-        guard ms.isFinite, NativeAirPlayID.receiver(id) != nil else { return }
-        airPlayManualOffsets[id] = min(2000, max(0, ms.rounded()))
-        nativeAirPlay?.setManualOffsets(airPlayManualOffsets)
-        retimeLocalOutputs()
-        pushModel()
     }
 
     /// The user's click on a native speaker: it is switched, and the

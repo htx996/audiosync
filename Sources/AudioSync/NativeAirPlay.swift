@@ -88,18 +88,6 @@ final class NativeAirPlay {
     private var lastSounding = false
     /// The offset E - e_s each row in the sender was given (main queue, S283).
     private var sentOffsets: [String: Double] = [:]
-    private var manualOffsets: [String: Double] = [:]
-
-    func setManualOffsets(_ offsets: [String: Double]) {
-        manualOffsets = offsets
-        sendOffsets()
-    }
-
-    private func combinedOffset(_ row: String) -> Double {
-        let automatic = model.receiverLatency.offsetMs(row: row, of: model.sessions(of: row))
-        return min(Double(ASC_AIRPLAY_MAX_DELAY_MS),
-                   automatic + (manualOffsets[NativeAirPlayID.app(row)] ?? 0))
-    }
     /// The receivers warned this session that they report more than the
     /// largest Lf leaves room for (main queue, P200).
     private var latencyWarned: Set<String> = []
@@ -538,7 +526,7 @@ final class NativeAirPlay {
     /// The offset E - e_s each row in the sender has, in ms (S283), also
     /// while a new E's `.latencyChanged` runs ahead of `sendOffsets`.
     var speakerOffsetsMs: [Double] {
-        model.states.keys.map { combinedOffset($0) }
+        model.states.keys.map { model.receiverLatency.offsetMs(row: $0, of: model.sessions(of: $0)) }
     }
     /// Called when a row's offset E - e_s moved (main queue).
     var onOffsetsMoved: (() -> Void)?
@@ -558,7 +546,7 @@ final class NativeAirPlay {
     private func sendOffsets(moved: Bool = false) {
         var moved = moved
         for row in model.states.keys.sorted() {
-            let offset = combinedOffset(row)
+            let offset = model.receiverLatency.offsetMs(row: row, of: model.sessions(of: row))
             guard offset != (sentOffsets[row] ?? 0) else { continue }
             sentOffsets[row] = offset
             moved = true
@@ -681,6 +669,12 @@ final class NativeAirPlay {
         }
         if !taken {
             DispatchQueue.main.async { DebugTrace.log("[AudioSync] native AirPlay: the sender turned the track info down") }
+        } else if !large.isEmpty {
+            let count = large.count
+            let smallCount = small.count
+            DispatchQueue.main.async {
+                DebugTrace.log("[AudioSync] native AirPlay: cover queued, large \(count) bytes, small \(smallCount) bytes")
+            }
         }
     }
 
