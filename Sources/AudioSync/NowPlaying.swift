@@ -958,6 +958,17 @@ final class NowPlayingMonitor {
         let cover = adapterArtwork(for: t)
         t.artwork = cover.image
         t.artPending = cover.pending
+        // The client's own original image, if its cache explicitly names
+        // the current item. Never use an unrelated image or another app's
+        // cache. The standard media interface always has priority.
+        if t.artwork == nil, t.isPlaying {
+            let names = t.bundleID == Self.youkuBundleID ? Self.youkuArtworkNames(t.title) : [t.title]
+            if let image = videoArtworkProvider.image(bundleID: t.bundleID, titles: names) {
+                t.artwork = image
+                t.artPending = false
+                artLog("Now Playing art: \(t.bundleID) matched a named client cache image")
+            }
+        }
         return t
     }
 
