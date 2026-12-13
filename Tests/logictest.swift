@@ -2319,6 +2319,14 @@ do {
             && !NowPlayingMonitor.adapterFollows(spotify, source: .system)
             && !NowPlayingMonitor.adapterFollows("com.apple.Music", source: .system),
           "adapter: follows the source like the scripted players, and leaves Spotify and Music to their scripts")
+    check(NowPlayingMonitor.youkuWindowTitle("疾风劲草 第9集 09-电视剧-高清完整正版视频在线观看-优酷") == "疾风劲草 第9集"
+            && NowPlayingMonitor.youkuWindowTitle("疾风劲草 第8集 08-电视剧-高清完整正版视频在线观看-优酷") == "疾风劲草 第8集"
+            && NowPlayingMonitor.youkuWindowTitle("Film 2-电影-高清完整正版视频在线观看-优酷") == "Film 2"
+            && NowPlayingMonitor.youkuWindowTitle("优酷") == nil,
+          "youku: video window titles keep the episode and reject non-video windows")
+    check(NowPlayingMonitor.youkuArtworkNames("疾风劲草 第9集") == ["疾风劲草 第9集", "疾风劲草"]
+            && NowPlayingMonitor.youkuArtworkNames("../secret").isEmpty,
+          "youku: local artwork prefers the exact episode, falls back to series, and rejects path separators")
     let pausedSong = NowPlayingMonitor.Track(bundleID: spotify, appName: "Spotify", title: "Song", artist: "Band",
                                              album: "Record", isPlaying: false, artwork: nil)
     let scriptedCases: [(NowPlayingMonitor.Track?, [NowPlayingMonitor.Track], String?)] = [
@@ -18530,7 +18538,7 @@ do {
           "In zones label: in capitals on the name column with its line as the separator, rows in a zone box")
     let strings = read("Sources/AudioSync/Localization.swift")
     let join = part(window, after: "private struct ZoneLabelJoin")
-    check(count(strings, "let inZones = \"In a zone\"") == 1 && count(strings, "\"In zones\"") == 0,
+    check(count(strings, "localized(\"inZones\", \"In a zone\")") == 1 && count(strings, "\"In zones\"") == 0,
           "In a zone label: reads In a zone, right for one zone or many")
     check(count(zoned, "ZoneLabelJoin(scale: displayScale)") == 1 && count(zoned, ".frame(width: ZoneLook.nameColumn - ZoneLook.labelLineGap)") == 1
             && count(join, "radius: ZoneLook.labelJoinRadius") == 1 && count(join, "rect.maxY") >= 1,

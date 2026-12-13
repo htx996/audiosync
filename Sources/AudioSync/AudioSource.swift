@@ -609,6 +609,14 @@ enum AudioProcesses {
         return found
     }
 
+    /// True when the app or a helper it owns has a running audio output stream.
+    /// This is an activity hint, not proof that the player is audible.
+    static func hasRunningOutput(appPID: pid_t) -> Bool {
+        objects(forAppPID: appPID).contains {
+            HALRead.flag(of: $0, kAudioProcessPropertyIsRunningOutput)
+        }
+    }
+
     /// The apps with a process reading an input now, each as the PID of the
     /// app macOS holds responsible for it; AudioSync is never among them (S485).
     static func listeningApps() -> [pid_t] {
