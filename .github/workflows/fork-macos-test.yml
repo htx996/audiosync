@@ -4,6 +4,15 @@ on:
   # Push builds now package the DMG in ci.yml on the same macOS runner.
   # Keep this standalone workflow as a manually invoked fallback.
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS ARM64 runner image
+        required: true
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15
 
 permissions:
   contents: read
@@ -14,7 +23,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -36,9 +47,12 @@ jobs:
       - name: Verify and package
         run: |
           test -f .build/app/AudioSync.app/Contents/Resources/zh-Hans.lproj/Localizable.strings
+          test "$(plutil -extract LSMinimumSystemVersion raw -o - .build/app/AudioSync.app/Contents/Info.plist)" = 15.0
+          Tests/check-app-bundle.sh .build/app/AudioSync.app
           codesign --verify --deep --strict .build/app/AudioSync.app
           ./make-dmg.sh --app .build/app/AudioSync.app --out AudioSync-zh-Hans-test.dmg
           shasum -a 256 AudioSync-zh-Hans-test.dmg > SHA256SUMS.txt
+          shasum -a 256 -c SHA256SUMS.txt
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         with:
           name: AudioSync-zh-Hans-test-macOS

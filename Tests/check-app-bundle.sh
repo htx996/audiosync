@@ -56,12 +56,26 @@ version_le() {
 }
 # minos_at_most FILE VERSION: every slice of FILE targets VERSION or older
 minos_at_most() {
-  local found=0 v
-  for v in $(vtool -show-build "$1" 2>/dev/null | awk '$1 == "minos" { print $2 }'); do
-    found=1
-    version_le "$v" "$2" || return 1
+  local arches arch versions v
+  arches=$(lipo -archs "$1") || return 1
+  [ -n "$arches" ] || return 1
+  for arch in $arches; do
+    # Older third-party binaries use LC_VERSION_MIN_MACOSX instead of
+    # LC_BUILD_VERSION. Inspect each slice, not just the runner's architecture.
+    versions=$(vtool -arch "$arch" -show-build "$1" | awk '
+      $1 == "cmd" { command = $2 }
+      command == "LC_BUILD_VERSION" && $1 == "minos" { print $2 }
+      command == "LC_VERSION_MIN_MACOSX" && $1 == "version" { print $2 }
+    ') || return 1
+    [ -n "$versions" ] || return 1
+    for v in $versions; do
+      [[ "$v" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || return 1
+      if ! version_le "$v" "$2"; then
+        echo "$1 ($arch) requires macOS $v, above $2" >&2
+        return 1
+      fi
+    done
   done
-  [ "$found" = 1 ]
 }
 # The signer codesign reports: the leaf certificate's name, or "adhoc"
 # (codesign lists the certificates from verbosity 2 on).
@@ -138,12 +152,15 @@ macho=0
 while IFS= read -r -d '' f; do
   case "$(file -b "$f")" in *Mach-O*) ;; *) continue ;; esac
   macho=$((macho + 1))
+  if ! minos_at_most "$f" "$min"; then
+    fail "${f#"$app"/}: Mach-O deployment target is missing or above macOS $min"
+  fi
   s=$(signer "$f")
   if [ "$s" != "$app_signer" ] || ! codesign --verify --strict "$f" >/dev/null 2>&1; then
     fail "${f#"$app"/}: signed by '${s:-nobody}', the app by '$app_signer'"
   fi
 done < <(find "$app" -type f -print0)
-pass "checked $macho Mach-O files"
+pass "checked signatures and deployment targets for $macho Mach-O files"
 runtime() { codesign -dv "$app" 2>&1 | grep 'flags=0x[0-9a-f]*([^)]*runtime' >/dev/null; }
 expect "Hardened Runtime" runtime
 audio_input() { codesign -d --entitlements - "$app" 2>/dev/null | grep 'com.apple.security.device.audio-input' >/dev/null; }

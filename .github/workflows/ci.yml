@@ -79,7 +79,10 @@ jobs:
   build-and-test:
     needs: [proven, swift-changes]
     if: ${{ needs.proven.outputs.skip != 'true' && (!cancelled() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/airplay-zh-hans' || startsWith(github.ref, 'refs/heads/integ/') || startsWith(github.ref, 'refs/heads/release/') || needs.swift-changes.outputs.swift == 'true')) }}
-    runs-on: macos-15
+    # Use the newer standard ARM64 image for the fork; keep upstream jobs unchanged.
+    runs-on: ${{ github.repository == 'htx996/audiosync' && github.ref == 'refs/heads/fix/airplay-zh-hans' && 'macos-26' || 'macos-15' }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -270,6 +273,8 @@ jobs:
         timeout-minutes: 10
         run: |
           test -f .build/app/AudioSync.app/Contents/Resources/zh-Hans.lproj/Localizable.strings
+          test "$(plutil -extract LSMinimumSystemVersion raw -o - .build/app/AudioSync.app/Contents/Info.plist)" = 15.0
+          Tests/check-app-bundle.sh .build/app/AudioSync.app
           codesign --verify --deep --strict .build/app/AudioSync.app
           ./make-dmg.sh --app .build/app/AudioSync.app --out AudioSync-zh-Hans-test.dmg
           shasum -a 256 AudioSync-zh-Hans-test.dmg > SHA256SUMS.txt
