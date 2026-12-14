@@ -5,7 +5,7 @@ import CAudioSyncCore
 /// without hunting through view code.
 ///
 /// Fork localization: English is the fallback and zh-Hans resources are
-/// bundled for the macOS app. Dynamic messages not yet translated stay in English.
+/// bundled for the macOS app. Dynamic messages use the same selected language.
 /// System permission descriptions use InfoPlist.strings.
 ///
 /// Engine code never builds user-facing text: it reports typed reasons
@@ -23,21 +23,36 @@ struct RowStatus: Equatable {
 struct UIStrings {
 
     // A restart applies the selected language consistently to all windows and menus.
+    static let launchLanguage: String = {
+        let choice = UserDefaults.standard.string(forKey: "AudioSyncLanguage") ?? "system"
+        return ["system", "zh-Hans", "en"].contains(choice) ? choice : "system"
+    }()
+    static func resolvedLanguage(selection: String, preferred: [String]) -> String {
+        if selection == "zh-Hans" || selection == "en" { return selection }
+        for identifier in preferred {
+            let language = identifier.replacingOccurrences(of: "_", with: "-").lowercased()
+            if language == "en" || language.hasPrefix("en-") { return "en" }
+            if language == "zh" || language.hasPrefix("zh-hans") || language == "zh-cn" || language.hasPrefix("zh-cn-") || language == "zh-sg" || language.hasPrefix("zh-sg-") { return "zh-Hans" }
+            if language.hasPrefix("zh-") { continue }
+        }
+        return "en"
+    }
+    private static let activeLanguage = resolvedLanguage(selection: launchLanguage, preferred: Locale.preferredLanguages)
     private static let chineseBundle: Bundle? = {
-        let selection = UserDefaults.standard.string(forKey: "AudioSyncLanguage") ?? "system"
-        let language = Locale.preferredLanguages.first ?? "en"
-        let simplified = language.hasPrefix("zh-Hans") || language.hasPrefix("zh-CN") || language.hasPrefix("zh-SG")
-        guard selection == "zh-Hans" || (selection == "system" && simplified),
-              let path = Bundle.main.path(forResource: "zh-Hans", ofType: "lproj") else { return nil }
+        guard activeLanguage == "zh-Hans", let path = Bundle.main.path(forResource: "zh-Hans", ofType: "lproj") else { return nil }
         return Bundle(path: path)
     }()
-    var isSimplifiedChinese: Bool { Self.chineseBundle != nil }
+    var isSimplifiedChinese: Bool { Self.activeLanguage == "zh-Hans" }
+    private func translated(_ english: @autoclosure () -> String, _ chinese: @autoclosure () -> String) -> String {
+        isSimplifiedChinese ? chinese() : english()
+    }
     private func localized(_ key: String, _ english: String) -> String {
         Self.chineseBundle?.localizedString(forKey: key, value: english, table: nil) ?? english
     }
     var languageTitle: String { localized("languageTitle", "Language") }
     var languageRestart: String { localized("languageRestart", "Quit and reopen AudioSync to apply the language.") }
     var languageSystem: String { localized("languageSystem", "Match System") }
+    var languageQuitToApply: String { localized("languageQuitToApply", "Quit to Apply Language") }
 
     /// How numbers such as percentages are written: the user's locale (the
     /// logic suite fixes one).
@@ -90,30 +105,30 @@ struct UIStrings {
     var moreOptionsHint: String { localized("moreOptionsHint", "Opens a menu of options") }
     var dismissNotice: String { localized("dismissNotice", "Dismiss Notice") }
     /// VoiceOver name of a notice's close button: several notices can show at once.
-    func dismissNotice(_ title: String) -> String { "Dismiss: \(title)" }
+    func dismissNotice(_ title: String) -> String { translated("Dismiss: \(title)", "关闭：\(title)") }
     /// A notice's `shortName`: Windows' words for the same notice, with the
     /// Mac's names for its settings.
     var noSpeakerNoticeName: String { localized("noSpeakerNoticeName", "no speaker on") }
-    func sourceQuitNoticeName(_ app: String) -> String { "\(app) quit" }
-    func switchFailedNoticeName(_ new: String) -> String { "\(new) didn't start" }
+    func sourceQuitNoticeName(_ app: String) -> String { translated("\(app) quit", "\(app) 已退出") }
+    func switchFailedNoticeName(_ new: String) -> String { translated("\(new) didn't start", "\(new) 未能启动") }
     var microphoneNoticeName: String { localized("microphoneNoticeName", "microphone access blocked") }
     var waitingForAudioNoticeName: String { localized("waitingForAudioNoticeName", "waiting for audio") }
-    func speakerFailedNoticeName(_ speaker: String) -> String { "\(speaker) didn't start, turned off" }
-    func speakerLostNoticeName(_ speaker: String) -> String { "\(speaker) disconnected" }
-    func speakerBusyNoticeName(_ speaker: String) -> String { "\(speaker) in use" }
-    func speakerStrugglingNoticeName(_ speaker: String) -> String { "\(speaker) is struggling" }
-    func pairFirstNoticeName(_ speaker: String) -> String { "\(speaker) stayed off" }
+    func speakerFailedNoticeName(_ speaker: String) -> String { translated("\(speaker) didn't start, turned off", "\(speaker) 启动失败，已关闭") }
+    func speakerLostNoticeName(_ speaker: String) -> String { translated("\(speaker) disconnected", "\(speaker) 已断开连接") }
+    func speakerBusyNoticeName(_ speaker: String) -> String { translated("\(speaker) in use", "\(speaker) 正在使用中") }
+    func speakerStrugglingNoticeName(_ speaker: String) -> String { translated("\(speaker) is struggling", "\(speaker) 连接不稳定") }
+    func pairFirstNoticeName(_ speaker: String) -> String { translated("\(speaker) stayed off", "\(speaker) 保持关闭") }
     /// An AirPlay or Google Cast speaker that is off.
-    func cantPlayNoticeName(_ speaker: String) -> String { "\(speaker) can't play" }
+    func cantPlayNoticeName(_ speaker: String) -> String { translated("\(speaker) can't play", "\(speaker) 无法播放") }
     var airPlayStoppedNoticeName: String { localized("airPlayStoppedNoticeName", "AirPlay stopped") }
     var ptpPortsNoticeName: String { localized("ptpPortsNoticeName", "PTP ports in use") }
     var pairingsNotSavedNoticeName: String { localized("pairingsNotSavedNoticeName", "pairings not saved") }
     var pairingsIgnoredNoticeName: String { localized("pairingsIgnoredNoticeName", "pairings reset") }
-    func airPlayAheadNoticeName(_ castSpeaker: String) -> String { "AirPlay ahead of \(castSpeaker)" }
+    func airPlayAheadNoticeName(_ castSpeaker: String) -> String { translated("AirPlay ahead of \(castSpeaker)", "AirPlay 领先于 \(castSpeaker)") }
     var groupsBecameZonesNoticeName: String { localized("groupsBecameZonesNoticeName", "groups became zones") }
     var presetLeftOffNoticeName: String { localized("presetLeftOffNoticeName", "some speakers stayed off") }
     func launchAtLoginNoticeName(turningOn on: Bool) -> String {
-        on ? "launch at login failed" : "launch at login still on"
+        on ? translated("launch at login failed", "登录时启动失败") : translated("launch at login still on", "登录时启动仍开启")
     }
     var loginItemOffNoticeName: String { localized("loginItemOffNoticeName", "login item turned off") }
     /// `streamingStartMessage(for:input:)`'s; `input` names the input device.
@@ -125,7 +140,7 @@ struct UIStrings {
         switch reason {
         case .appNotRunning(let bundleID): return "\(SourceApps.name(for: bundleID)) \(sourceNotRunningNote)"
         case .appsNotRunning(let bundleIDs): return "\(listed(bundleIDs.map(SourceApps.name(for:)))) \(sourceNotRunningNote)"
-        case .inputNotFound, .inputDisconnected: return "\(input) not connected"
+        case .inputNotFound, .inputDisconnected: return translated("\(input) not connected", "\(input) 未连接")
         case .inputHandsFree: return nil
         default: return captureFailedNoticeName
         }
@@ -133,10 +148,10 @@ struct UIStrings {
     /// `sourceStopped(_:input:)`'s, the same way.
     func sourceStoppedNoticeName(_ error: SourceCapture.CaptureError, input: String) -> String? {
         switch error {
-        case .inputDisconnected, .inputNotFound: return "\(input) was disconnected, streaming stopped"
+        case .inputDisconnected, .inputNotFound: return translated("\(input) was disconnected, streaming stopped", "\(input) 已断开，串流已停止")
         case .inputHandsFree: return nil
         case .appNotRunning(let bundleID): return sourceQuitNoticeName(SourceApps.name(for: bundleID))
-        default: return "capture stopped"
+        default: return translated("capture stopped", "音频捕获已停止")
         }
     }
     private var captureFailedNoticeName: String { localized("captureFailedNoticeName", "capture didn't start") }
@@ -161,14 +176,14 @@ struct UIStrings {
     /// (`delayFieldLabel`) says what the number is.
     let delayFieldPlaceholder = "0"
     /// `name`: the row's own delay label, such as "Kitchen delay".
-    func delayFieldLabel(_ name: String) -> String { "\(name) in milliseconds" }
+    func delayFieldLabel(_ name: String) -> String { translated("\(name) in milliseconds", "\(name)（毫秒）") }
     /// Under a delay field while it holds typing not yet applied; also the
     /// field's VoiceOver hint then.
     var delayDraftHint: String { localized("delayDraftHint", "Press Return to apply") }
     /// Under a delay field, in place of `delayDraftHint`, while it holds a
     /// number out of the delay's range; also the field's VoiceOver hint then.
     func delayOutOfRange(lowest: String, highest: String, applies: String) -> String {
-        "\(lowest) to \(highest) \(millisecondsUnit). Return sets \(applies)."
+        translated("\(lowest) to \(highest) \(millisecondsUnit). Return sets \(applies).", "范围为 \(lowest) 至 \(highest) \(millisecondsUnit)。按回车键设置为 \(applies)。")
     }
     /// Under a delay field, for a moment, after it blocked a keystroke it
     /// can't take; VoiceOver announces it.
@@ -185,17 +200,18 @@ struct UIStrings {
     /// The link under the newest notice in the menu bar panel to the window
     /// that lists the others.
     func moreNotices(_ count: Int) -> String {
-        count == 1 ? "1 more notice…" : "\(count) more notices…"
+        if isSimplifiedChinese { return "另有 \(count) 条通知…" }; return count == 1 ? "1 more notice…" : "\(count) more notices…"
     }
 
     /// The menu bar icon's accessibility value while notices wait.
     func noticesWaiting(_ count: Int) -> String {
-        count == 1 ? "1 notice" : "\(count) notices"
+        if isSimplifiedChinese { return "\(count) 条通知" }; return count == 1 ? "1 notice" : "\(count) notices"
     }
 
     /// The menu bar icon's accessibility value: streaming on or off, the
     /// speakers switched on, then the notices waiting.
     func statusItemValue(running: Bool, speakers: Int, notices: Int) -> String {
+        if isSimplifiedChinese { return "\(streamingSwitch) \(running ? on : off)，\(speakers) 个扬声器已开启" + (notices > 0 ? "，\(noticesWaiting(notices))" : "") }
         let streaming = streamingSwitch + " " + (running ? on : off).lowercased() + ", "
             + (speakers == 0 ? "no speaker on" : speakers == 1 ? "1 speaker on" : "\(speakers) speakers on")
         return notices > 0 ? streaming + ", " + noticesWaiting(notices) : streaming
@@ -209,8 +225,8 @@ struct UIStrings {
 
     /// VoiceOver's action on the menu bar icon that opens its right-click menu.
     var statusItemShowMenu: String { localized("statusItemShowMenu", "Show Menu") }
-    func speakerOptions(name: String) -> String { "Options for \(name)" }
-    func presetOptions(name: String) -> String { "Options for \(name)" }
+    func speakerOptions(name: String) -> String { translated("Options for \(name)", "\(name) 的选项") }
+    func presetOptions(name: String) -> String { translated("Options for \(name)", "\(name) 的选项") }
 
     /// A speaker's (or group's) accessibility value.
     func value(_ state: SpeakerState) -> String {
@@ -251,11 +267,11 @@ struct UIStrings {
     func availability(_ a: SpeakerAvailability) -> String? {
         switch a {
         case .open: return nil
-        case .needsCode: return "Asks for a code"
-        case .codeEveryTime: return "Asks for a code every time"
-        case .cantPlay(.needsPairing): return "Pairing not supported yet"
-        case .cantPlay(.airPlay2Only): return "AirPlay 2 is off"
-        case .cantPlay: return "Not supported"
+        case .needsCode: return translated("Asks for a code", "需要配对码")
+        case .codeEveryTime: return translated("Asks for a code every time", "每次连接都需要配对码")
+        case .cantPlay(.needsPairing): return translated("Pairing not supported yet", "暂不支持配对")
+        case .cantPlay(.airPlay2Only): return translated("AirPlay 2 is off", "AirPlay 2 已关闭")
+        case .cantPlay: return translated("Not supported", "不支持")
         }
     }
 
@@ -264,9 +280,9 @@ struct UIStrings {
         switch a {
         case .open, .cantPlay: return nil
         case .needsCode:
-            return "This speaker asks for a code or password. AudioSync asks you for it when you turn the speaker on."
+            return translated("This speaker asks for a code or password. AudioSync asks you for it when you turn the speaker on.", "此扬声器需要配对码或密码。开启时 AudioSync 会提示输入。")
         case .codeEveryTime:
-            return "Asks for a code each time, so auto-connect leaves it off.\nTurn it on to enter the code."
+            return translated("Asks for a code each time, so auto-connect leaves it off.\nTurn it on to enter the code.", "每次连接都需要配对码，因此自动连接时保持关闭。\n开启后输入配对码。")
         }
     }
     func volume(of name: String) -> String { isSimplifiedChinese ? "\(name) 音量" : "\(name) volume" }
@@ -284,10 +300,10 @@ struct UIStrings {
     func offsetValue(ms: Double) -> String { "\(offsetNumber(ms)) \(millisecondsUnit)" }
     func delay(of name: String) -> String { isSimplifiedChinese ? "\(name) 延迟" : "\(name) delay" }
     /// VoiceOver, as a delay applies while its panel is open: "Desk delay set to +150 ms".
-    func delaySet(_ label: String, to value: String) -> String { "\(label) set to \(value)" }
+    func delaySet(_ label: String, to value: String) -> String { translated("\(label) set to \(value)", "\(label) 已设为 \(value)") }
     /// The delay value's VoiceOver label, which says whether its controls are open.
-    func showDelayControls(_ label: String) -> String { "Show controls for \(label)" }
-    func hideDelayControls(_ label: String) -> String { "Hide controls for \(label)" }
+    func showDelayControls(_ label: String) -> String { translated("Show controls for \(label)", "显示 \(label) 的控制项") }
+    func hideDelayControls(_ label: String) -> String { translated("Hide controls for \(label)", "隐藏 \(label) 的控制项") }
     func delayStep(_ delta: Int) -> String { delta < 0 ? "−\(-delta)" : "+\(delta)" }
     /// Opens with the visible text, so Voice Control's "click −100" finds the button.
     func delayStepAccessibility(_ delta: Int) -> String {
@@ -300,7 +316,7 @@ struct UIStrings {
     func calibrateLabel(of name: String) -> String { "\(calibrateWithMicrophone), \(name)" }
     var calibrationHint: String { localized("calibrationHint", "Put the mic where you listen. A short sweep plays, then the delay is set.") }
     var calibrationCancel: String { localized("calibrationCancel", "Cancel") }
-    func calibrationCancelLabel(of name: String) -> String { "Cancel calibrating \(name)" }
+    func calibrationCancelLabel(of name: String) -> String { translated("Cancel calibrating \(name)", "取消校准 \(name)") }
     var openMicrophoneSettings: String { localized("openMicrophoneSettings", "Open Microphone Settings") }
     /// The calibrate button's tooltip and VoiceOver hint while it is off.
     func calibrationUnavailable(_ reason: CalibrationFailure) -> String {
@@ -325,26 +341,26 @@ struct UIStrings {
     func calibrationNeeds(_ missing: CalibrationMissing, speaker: String = "this speaker") -> String {
         let missing = missing.isEmpty ? CalibrationMissing.all : missing
         var names: [String] = []
-        if missing.contains(.streaming) { names.append("streaming") }
-        if missing.contains(.speaker) { names.append(speaker) }
-        if missing.contains(.reference) { names.append("the built-in speakers") }
+        if missing.contains(.streaming) { names.append(translated("streaming", "串流")) }
+        if missing.contains(.speaker) { names.append(speaker == "this speaker" ? translated("this speaker", "此扬声器") : speaker == "another speaker" ? translated("another speaker", "其他扬声器") : speaker) }
+        if missing.contains(.reference) { names.append(translated("the built-in speakers", "内置扬声器")) }
         guard let last = names.popLast() else { return "" }
-        return names.isEmpty ? last : names.joined(separator: ", ") + " and " + last
+        return names.isEmpty ? last : names.joined(separator: translated(", ", "、")) + translated(" and ", "和") + last
     }
 
     /// Why a calibration of one speaker, or of all of them, can't start.
     func calibrationTurnOn(_ missing: CalibrationMissing) -> String {
         let it = missing.isEmpty || missing.contains(.speaker) ? " it" : ""
-        return "Turn on \(calibrationNeeds(missing)) to calibrate\(it)."
+        return translated("Turn on \(calibrationNeeds(missing)) to calibrate\(it).", "请开启\(calibrationNeeds(missing))以进行校准。")
     }
 
     /// What a running calibration is doing.
     func calibrationStep(_ step: CalibrationPhase.Step) -> String {
         switch step {
-        case .preparing: "Fading the music out…"
-        case .measuring(.reference): "Listening to the built-in speakers…"
-        case .measuring(.chosen): "Listening to this speaker…"
-        case .estimating: "Working out the delay…"
+        case .preparing: translated("Fading the music out…", "正在淡出音乐…")
+        case .measuring(.reference): translated("Listening to the built-in speakers…", "正在监听内置扬声器…")
+        case .measuring(.chosen): translated("Listening to this speaker…", "正在监听此扬声器…")
+        case .estimating: translated("Working out the delay…", "正在计算延迟…")
         }
     }
 
@@ -356,75 +372,75 @@ struct UIStrings {
             return nil
         case .done(let ms, let clamped):
             return clamped
-                ? "Delay set to \(offsetValue(ms: ms)), the end of the range. This speaker stays a little out of sync."
-                : "Delay set to \(offsetValue(ms: ms))."
+                ? translated("Delay set to \(offsetValue(ms: ms)), the end of the range. This speaker stays a little out of sync.", "延迟已设为 \(offsetValue(ms: ms))，达到范围上限或下限。此扬声器仍略有不同步。")
+                : translated("Delay set to \(offsetValue(ms: ms)).", "延迟已设为 \(offsetValue(ms: ms))。")
         case .failed(let failure):
-            return reason == nil ? calibrationFailure(failure) + " The delay wasn't changed." : nil
+            return reason == nil ? calibrationFailure(failure) + translated(" The delay wasn't changed.", " 延迟未更改。") : nil
         case .cancelled:
-            return "Cancelled. Delay unchanged."
+            return translated("Cancelled. Delay unchanged.", "已取消。延迟未更改。")
         }
     }
 
     func calibrationFailure(_ failure: CalibrationFailure) -> String {
         switch failure {
         case .noReference:
-            return "Calibration measures against the Mac's built-in speakers, and they aren't listed."
+            return translated("Calibration measures against the Mac's built-in speakers, and they aren't listed.", "校准以内置扬声器为参考，但列表中没有内置扬声器。")
         case .notPlaying(let missing):
             return calibrationTurnOn(missing)
         case .referenceHeadphones:
             return calibrateAllUnavailable(.referenceHeadphones)
         case .microphoneDenied:
-            return "AudioSync isn't allowed to use the microphone. Turn it on in System Settings → "
-                + "Privacy & Security → Microphone."
+            return translated("AudioSync isn't allowed to use the microphone. Turn it on in System Settings → ", "AudioSync 无权使用麦克风。请在系统设置 → ")
+                + translated("Privacy & Security → Microphone.", "隐私与安全性 → 麦克风中允许访问。")
         case .noMicrophone:
-            return "AudioSync couldn't record from the microphone. Check the input in System Settings → Sound."
+            return translated("AudioSync couldn't record from the microphone. Check the input in System Settings → Sound.", "AudioSync 无法通过麦克风录音。请检查系统设置 → 声音中的输入设备。")
         case .handsFreeMicrophone:
-            return "The default input is a Bluetooth headset's call microphone. Choose another input in System Settings → Sound, then try again."
+            return translated("The default input is a Bluetooth headset's call microphone. Choose another input in System Settings → Sound, then try again.", "默认输入是蓝牙耳机的通话麦克风。请在系统设置 → 声音中选择其他输入后重试。")
         case .unsupportedRate:
-            return "The audio runs at a sample rate calibration can't use. "
-                + "Set the Mac's output device, or the input you stream from, to 48 kHz in Audio MIDI Setup, "
-                + "and try again."
+            return translated("The audio runs at a sample rate calibration can't use. ", "音频采样率不支持校准。")
+                + translated("Set the Mac's output device, or the input you stream from, to 48 kHz in Audio MIDI Setup, ", "请在音频 MIDI 设置中将 Mac 输出设备或串流输入设备设为 48 kHz，")
+                + translated("and try again.", "然后重试。")
         case .unsupportedMicrophoneRate:
-            return "The microphone runs at a sample rate calibration can't use. "
-                + "Set its format to 48 kHz in Audio MIDI Setup, and try again."
+            return translated("The microphone runs at a sample rate calibration can't use. ", "麦克风采样率不支持校准。")
+                + translated("Set its format to 48 kHz in Audio MIDI Setup, and try again.", "请在音频 MIDI 设置中将其格式设为 48 kHz，然后重试。")
         case .sourceSilent:
-            return "The test sound couldn't start because streaming stalled. "
-                + "Turn streaming off and on, and try again."
+            return translated("The test sound couldn't start because streaming stalled. ", "串流停滞，无法播放测试音。")
+                + translated("Turn streaming off and on, and try again.", "请关闭并重新开启串流后重试。")
         case .interrupted:
-            return "The speakers or delays changed while measuring.\nLeave them alone and try again."
+            return translated("The speakers or delays changed while measuring.\nLeave them alone and try again.", "测量期间扬声器或延迟发生变化。\n请保持设置不变后重试。")
         case .delayChanged:
-            return "This speaker's delay changed after it was measured. Calibrate All again."
+            return translated("This speaker's delay changed after it was measured. Calibrate All again.", "测量后此扬声器的延迟发生变化，请重新校准所有扬声器。")
         case .microphoneChanged:
-            return "The microphone changed during the calibration. Keep one microphone as the default input, "
-                + "and try again."
+            return translated("The microphone changed during the calibration. Keep one microphone as the default input, ", "校准期间麦克风发生变化。请保持默认输入设备不变，")
+                + translated("and try again.", "然后重试。")
         case .microphoneSkipped:
-            return "The microphone dropped audio during the measurement, so its timing can't be trusted. Try again."
+            return translated("The microphone dropped audio during the measurement, so its timing can't be trusted. Try again.", "测量期间麦克风丢失音频，时间数据不可靠。请重试。")
         case .tooShort:
-            return "The recording was too short. Try again."
+            return translated("The recording was too short. Try again.", "录音过短，请重试。")
         case .tooLong:
-            return "The delays are too long to measure in one recording at the microphone's sample rate. "
-                + "Lower the largest delay, or set the microphone to 48 kHz in Audio MIDI Setup, and try again."
+            return translated("The delays are too long to measure in one recording at the microphone's sample rate. ", "延迟过长，无法按当前麦克风采样率一次录完。")
+                + translated("Lower the largest delay, or set the microphone to 48 kHz in Audio MIDI Setup, and try again.", "请减小最大延迟，或将麦克风设为 48 kHz 后重试。")
         case .clipped(let which):
-            return "The microphone was overloaded while \(calibrationSubject(which)) played. "
-                + "Turn the volume down or move the microphone farther away, and try again."
+            return translated("The microphone was overloaded while \(calibrationSubject(which)) played. ", "播放 \(calibrationSubject(which)) 时麦克风过载。")
+                + translated("Turn the volume down or move the microphone farther away, and try again.", "请降低音量或将麦克风移远后重试。")
         case .tooQuiet(let which):
-            return "The microphone barely heard \(calibrationSubject(which)). "
-                + "Turn the volume up or move the microphone closer, and try again."
+            return translated("The microphone barely heard \(calibrationSubject(which)). ", "麦克风几乎听不到 \(calibrationSubject(which))。")
+                + translated("Turn the volume up or move the microphone closer, and try again.", "请提高音量或将麦克风移近后重试。")
         case .ambiguousEcho(let which):
-            return "An echo or other sound was almost as loud as \(calibrationSubject(which)).\nGive the microphone a clear line to both speakers."
+            return translated("An echo or other sound was almost as loud as \(calibrationSubject(which)).\nGive the microphone a clear line to both speakers.", "回声或其他声音与 \(calibrationSubject(which)) 几乎一样响。\n请确保麦克风与两个扬声器之间无遮挡。")
         case .implausible:
-            return "The two speakers were too far apart to measure. "
-                + "Make sure the microphone can hear both speakers, and try again."
+            return translated("The two speakers were too far apart to measure. ", "两个扬声器距离过远，无法测量。")
+                + translated("Make sure the microphone can hear both speakers, and try again.", "请确保麦克风能听到两个扬声器后重试。")
         case .nothingToMeasure(let zone):
-            return "Nothing to measure in “\(zone)”. Turn on a speaker in this zone first."
+            return translated("Nothing to measure in “\(zone)”. Turn on a speaker in this zone first.", "“\(zone)”中没有可测量的扬声器，请先开启此分区中的扬声器。")
         }
     }
 
     private func calibrationSubject(_ which: CalibrationRecording?) -> String {
         switch which {
-        case .reference: "the built-in speakers"
-        case .chosen: "this speaker"
-        case nil: "a speaker"
+        case .reference: translated("the built-in speakers", "内置扬声器")
+        case .chosen: translated("this speaker", "此扬声器")
+        case nil: translated("a speaker", "一个扬声器")
         }
     }
 
@@ -440,19 +456,19 @@ struct UIStrings {
     /// The reference's row under "Before you start".
     func calibrateVolumeTitle(_ check: CalibrationVolumeCheck) -> String {
         switch check.warning {
-        case .muted, .mutedAndLow: return "Your Mac is muted"
-        case .low(let n): return "Your Mac's volume is \(percent(n))"
-        case nil: return "Mac volume: \(percent(check.percent ?? 0))"
+        case .muted, .mutedAndLow: return translated("Your Mac is muted", "Mac 已静音")
+        case .low(let n): return translated("Your Mac's volume is \(percent(n))", "Mac 音量为 \(percent(n))")
+        case nil: return translated("Mac volume: \(percent(check.percent ?? 0))", "Mac 音量：\(percent(check.percent ?? 0))")
         }
     }
 
     func calibrateVolumeDetail(_ check: CalibrationVolumeCheck) -> String {
         switch check.warning {
         case .muted, .mutedAndLow:
-            return "Calibration plays a sweep on the Mac's built-in speakers, "
-                + "and the microphone can't hear them while they're muted."
-        case .low: return "The microphone may barely hear the sweep on the built-in speakers. Turn it up before you calibrate."
-        case nil: return "Loud enough for the microphone to hear the built-in speakers."
+            return translated("Calibration plays a sweep on the Mac's built-in speakers, ", "校准会在 Mac 内置扬声器上播放扫频音，")
+                + translated("and the microphone can't hear them while they're muted.", "静音时麦克风无法听到。")
+        case .low: return translated("The microphone may barely hear the sweep on the built-in speakers. Turn it up before you calibrate.", "麦克风可能无法清楚听到内置扬声器的扫频音。请先调高音量。")
+        case nil: return translated("Loud enough for the microphone to hear the built-in speakers.", "音量足够，麦克风可以听到内置扬声器。")
         }
     }
 
@@ -464,49 +480,49 @@ struct UIStrings {
     /// A zone member that was off when the run started (S255).
     var calibrateAllOff: String { localized("calibrateAllOff", "Off, so it wasn't measured. Turn it on and choose Measure Again.") }
     func calibrateZoneBring(_ name: String) -> String {
-        "Bring the Mac into “\(name)”: the microphone and the built-in speakers stay on it. "
-            + "Speakers outside the zone aren't measured."
+        translated("Bring the Mac into “\(name)”: the microphone and the built-in speakers stay on it. ", "请将 Mac 带入“\(name)”：麦克风和内置扬声器仍以它为参考。")
+            + translated("Speakers outside the zone aren't measured.", "分区外的扬声器不会参与测量。")
     }
 
     /// Under a zone sheet's AirPlay line: the other places the shared delay moves.
     func calibrateZoneAirPlayMoves(_ moves: CalibrateZoneAirPlayMoves) -> String? {
         let zones = moves.zones.map { "“\($0)”" }
         let named: String? = zones.count < 2 ? zones.first
-            : zones.dropLast().joined(separator: ", ") + " and " + (zones.last ?? "")
+            : zones.dropLast().joined(separator: translated(", ", "、")) + translated(" and ", "和") + (zones.last ?? "")
         let places: String
         switch (named, moves.noZone) {
         case (nil, false): return nil
-        case (nil, true): places = "the AirPlay speakers in no zone"
-        case (let named?, false): places = "the AirPlay speakers in \(named)"
-        case (let named?, true): places = "the AirPlay speakers in \(named), and those in no zone"
+        case (nil, true): places = translated("the AirPlay speakers in no zone", "未分区的 AirPlay 扬声器")
+        case (let named?, false): places = translated("the AirPlay speakers in \(named)", "\(named) 中的 AirPlay 扬声器")
+        case (let named?, true): places = translated("the AirPlay speakers in \(named), and those in no zone", "\(named) 中和未分区的 AirPlay 扬声器")
         }
-        return "AirPlay speakers share one delay, so this also moves \(places)."
+        return translated("AirPlay speakers share one delay, so this also moves \(places).", "AirPlay 扬声器共用一个延迟值，因此也会影响 \(places)。")
     }
 
     /// Why the button is off, under it and as its tooltip.
     func calibrateAllUnavailable(_ blocker: CalibrateAllBlocker) -> String {
         switch blocker {
-        case .noReference: "Calibration measures against the Mac's built-in speakers, and they aren't listed."
+        case .noReference: translated("Calibration measures against the Mac's built-in speakers, and they aren't listed.", "校准以内置扬声器为参考，但列表中没有内置扬声器。")
         case .notPlaying(let missing): calibrationTurnOn(missing)
-        case .noOtherSpeaker: "Only the built-in speakers are on. Turn on another speaker to calibrate it."
-        case .onlyLeftOut: "The microphone can't hear the other speakers that are on. Turn on another speaker, or choose Include Anyway in \(calibrateAll)."
-        case .referenceHeadphones: "Headphones are plugged into the Mac, so its built-in speakers are silent. "
-            + "Unplug them to calibrate."
-        case .busy: "Another calibration is still running."
+        case .noOtherSpeaker: translated("Only the built-in speakers are on. Turn on another speaker to calibrate it.", "仅内置扬声器已开启。请开启其他扬声器以进行校准。")
+        case .onlyLeftOut: translated("The microphone can't hear the other speakers that are on. Turn on another speaker, or choose Include Anyway in \(calibrateAll).", "麦克风无法听到其他已开启的扬声器。请开启其他扬声器，或在 \(calibrateAll) 中选择仍然包含。")
+        case .referenceHeadphones: translated("Headphones are plugged into the Mac, so its built-in speakers are silent. ", "Mac 已接入耳机，因此内置扬声器没有声音。")
+            + translated("Unplug them to calibrate.", "请拔下耳机后校准。")
+        case .busy: translated("Another calibration is still running.", "另一项校准仍在进行。")
         }
     }
 
     /// The blocker as the sheet says it, where Include Anyway is right below.
     func calibrateAllSheetBlocker(_ blocker: CalibrateAllBlocker) -> String {
         guard blocker == .onlyLeftOut else { return calibrateAllUnavailable(blocker) }
-        return "The microphone can't hear the other speakers that are on.\nTurn on another speaker, or choose Include Anyway below."
+        return translated("The microphone can't hear the other speakers that are on.\nTurn on another speaker, or choose Include Anyway below.", "麦克风无法听到其他已开启的扬声器。\n请开启其他扬声器，或在下方选择仍然包含。")
     }
 
     /// Why an output sits out of microphone calibration, under its row.
     func calibrationLeftOut(_ reason: CalibrationLeftOut) -> String {
         switch reason {
-        case .headphones: "Left out of microphone calibration: the microphone can't hear headphones."
-        case .virtual: "Left out of microphone calibration: a virtual output has nothing for the microphone to hear."
+        case .headphones: translated("Left out of microphone calibration: the microphone can't hear headphones.", "不参与麦克风校准：麦克风无法听到耳机。")
+        case .virtual: translated("Left out of microphone calibration: a virtual output has nothing for the microphone to hear.", "不参与麦克风校准：虚拟输出没有可供麦克风收听的声音。")
         }
     }
 
@@ -515,9 +531,9 @@ struct UIStrings {
     func includeAnywayLabel(of name: String) -> String { "\(includeAnyway), \(name)" }
     func includeAnywayHelp(_ reason: CalibrationLeftOut) -> String {
         switch reason {
-        case .headphones: "For a speaker that reports itself as headphones. It counts until you close this window."
-        case .virtual: "For a virtual output that passes the sound on to a speaker. "
-            + "It counts until you close this window."
+        case .headphones: translated("For a speaker that reports itself as headphones. It counts until you close this window.", "适用于被识别为耳机的扬声器。设置在此窗口关闭前有效。")
+        case .virtual: translated("For a virtual output that passes the sound on to a speaker. ", "适用于将声音传递给扬声器的虚拟输出。")
+            + translated("It counts until you close this window.", "设置在此窗口关闭前有效。")
         }
     }
     var leaveOut: String { localized("leaveOut", "Leave Out") }
@@ -525,10 +541,10 @@ struct UIStrings {
 
     func calibrateAllProgress(_ progress: CalibrateAllProgress) -> String {
         switch progress {
-        case .preparing: "Fading the music out…"
-        case .listening(let name, 0): "Listening to \(name)…"
-        case .listening(let name, let sweep): "Listening to \(name), sweep \(sweep) of 2…"
-        case .searching(let name): "Listening to \(name), sweep 1 of 2. This can take up to a minute."
+        case .preparing: translated("Fading the music out…", "正在淡出音乐…")
+        case .listening(let name, 0): translated("Listening to \(name)…", "正在监听 \(name)…")
+        case .listening(let name, let sweep): translated("Listening to \(name), sweep \(sweep) of 2…", "正在监听 \(name)，第 \(sweep)/2 次扫频…")
+        case .searching(let name): translated("Listening to \(name), sweep 1 of 2. This can take up to a minute.", "正在监听 \(name)，第 1/2 次扫频，可能需要一分钟。")
         }
     }
 
@@ -546,9 +562,9 @@ struct UIStrings {
 
     /// The kind line under a row's name.
     func calibrateAllKind(_ kind: CalibrateAllKind, reference: Bool) -> String {
-        if reference { return "Reference" }
+        if reference { return translated("Reference", "参考") }
         switch kind {
-        case .local: return "Local speaker"
+        case .local: return translated("Local speaker", "本地扬声器")
         case .cast: return "Google Cast"
         case .airPlay: return "AirPlay"
         }
@@ -576,16 +592,16 @@ struct UIStrings {
         let kind = row.speaker.kind
         switch row.result {
         case .reference:
-            return "The other speakers are measured against it."
+            return translated("The other speakers are measured against it.", "其他扬声器均以此为参考进行测量。")
         case .notMeasured:
-            return "Not measured."
+            return translated("Not measured.", "未测量。")
         case .certain(let ms, let u, let clamped):
             let value = calibrateAllMeasured(ms, uncertaintyMs: u, kind: kind)
             return clamped ? value + ". " + calibrateAllClamped : value
         case .uncertain(let ms, let u):
             return calibrateAllMeasured(ms, uncertaintyMs: u, kind: kind) + ". " + calibrateAllUncertain
         case .refused(let failure):
-            return calibrateAllRefusal(failure) + " The delay stays."
+            return calibrateAllRefusal(failure) + translated(" The delay stays.", " 延迟保持不变。")
         }
     }
 
@@ -595,12 +611,12 @@ struct UIStrings {
     var calibrateAllNotClear: String { localized("calibrateAllNotClear", "Not clear") }
     /// Under a result card's new delay: "± 2 ms · was +12 ms".
     func calibrateAllWas(uncertaintyMs: Double, was current: String) -> String {
-        "\(calibrateAllUncertainty(uncertaintyMs)) · was \(current)"
+        translated("\(calibrateAllUncertainty(uncertaintyMs)) · was \(current)", "\(calibrateAllUncertainty(uncertaintyMs)) · 原为 \(current)")
     }
 
     /// A card's note when nothing new was measured: "Not measured. · was +12 ms".
     func calibrateAllNote(_ note: String, was current: String) -> String {
-        "\(note) · was \(current)"
+        translated("\(note) · was \(current)", "\(note) · 原为 \(current)")
     }
 
     /// The line under a result card's new delay, nil for a plain clear one.
@@ -616,13 +632,13 @@ struct UIStrings {
     /// Why a row's sweeps were refused, in a few words for the sheet.
     func calibrateAllRefusal(_ failure: CalibrationFailure) -> String {
         switch failure {
-        case .tooQuiet(.reference): "The microphone barely heard the built-in speakers."
-        case .tooQuiet: "The microphone barely heard this speaker. Turn it up or move the microphone closer."
-        case .clipped: "The microphone was overloaded. Turn the volume down or move the microphone away."
-        case .ambiguousEcho: "An echo or another sound was almost as loud as the sweep."
-        case .tooShort: "The recording was too short."
-        case .tooLong: "The recording would be too long at the microphone's sample rate."
-        case .implausible: "Too far apart from the built-in speakers to measure."
+        case .tooQuiet(.reference): translated("The microphone barely heard the built-in speakers.", "麦克风几乎听不到内置扬声器。")
+        case .tooQuiet: translated("The microphone barely heard this speaker. Turn it up or move the microphone closer.", "麦克风几乎听不到此扬声器。请提高音量或移近麦克风。")
+        case .clipped: translated("The microphone was overloaded. Turn the volume down or move the microphone away.", "麦克风过载。请降低音量或移远麦克风。")
+        case .ambiguousEcho: translated("An echo or another sound was almost as loud as the sweep.", "回声或其他声音几乎与扫频音一样响。")
+        case .tooShort: translated("The recording was too short.", "录音过短。")
+        case .tooLong: translated("The recording would be too long at the microphone's sample rate.", "按麦克风的采样率，录音将过长。")
+        case .implausible: translated("Too far apart from the built-in speakers to measure.", "与内置扬声器相距过远，无法测量。")
         default: calibrationFailure(failure)
         }
     }
@@ -632,30 +648,30 @@ struct UIStrings {
         let current = airPlay.oldMs.map { delayValue(ms: $0) } ?? calibrateAllNone.lowercased()
         switch airPlay.state {
         case .noneCertain:
-            return "No AirPlay speaker was measured clearly, so the AirPlay delay stays at \(current)."
+            return translated("No AirPlay speaker was measured clearly, so the AirPlay delay stays at \(current).", "没有清晰测量到 AirPlay 扬声器，因此 AirPlay 延迟保持为 \(current)。")
         case .certain, .spread:
             let source = airPlay.certainRows > 1
-                ? ", the middle value of \(airPlay.certainRows) AirPlay speakers, "
-                    + "which are \(delayValue(ms: airPlay.spreadMs)) apart" : ""
-            let line = "AirPlay delay: was \(current). New: \(delayValue(ms: airPlay.newMs))\(source)."
+                ? translated(", the middle value of \(airPlay.certainRows) AirPlay speakers, ", "，取 \(airPlay.certainRows) 个 AirPlay 扬声器的中间值，")
+                    + translated("which are \(delayValue(ms: airPlay.spreadMs)) apart", "最大差值为 \(delayValue(ms: airPlay.spreadMs))") : ""
+            let line = translated("AirPlay delay: was \(current). New: \(delayValue(ms: airPlay.newMs))\(source).", "AirPlay 延迟：原为 \(current)。新值：\(delayValue(ms: airPlay.newMs))\(source)。")
             guard airPlay.state == .spread else { return line }
-            return line + " The AirPlay speakers differ by \(delayValue(ms: airPlay.spreadMs)). "
-                + "They share one delay, so they can't all line up."
+            return line + translated(" The AirPlay speakers differ by \(delayValue(ms: airPlay.spreadMs)). ", " AirPlay 扬声器相差 \(delayValue(ms: airPlay.spreadMs))。")
+                + translated("They share one delay, so they can't all line up.", "它们共用一个延迟，因此无法全部对齐。")
         }
     }
 
     /// Why a run stopped, as a sentence of its own.
     func calibrateAllEndReason(_ end: CalibrateAllEnd) -> String {
         switch end {
-        case .cancelled: "Calibration cancelled."
-        case .speakersChanged: "The speakers changed during the measurement."
-        case .speakerOff: "A speaker was turned off during the measurement."
-        case .sourceChanged: "The source was switched during the measurement."
-        case .rateChanged: "The audio's sample rate changed during the measurement."
-        case .delaysChanged: "A delay changed during the measurement."
+        case .cancelled: translated("Calibration cancelled.", "校准已取消。")
+        case .speakersChanged: translated("The speakers changed during the measurement.", "测量期间扬声器发生变化。")
+        case .speakerOff: translated("A speaker was turned off during the measurement.", "测量期间有扬声器被关闭。")
+        case .sourceChanged: translated("The source was switched during the measurement.", "测量期间音频来源被切换。")
+        case .rateChanged: translated("The audio's sample rate changed during the measurement.", "测量期间音频采样率发生变化。")
+        case .delaysChanged: translated("A delay changed during the measurement.", "测量期间延迟发生变化。")
         // A run over all speakers has no one speaker to call "this speaker".
         case .failed(.notPlaying(let missing)):
-            "Turn on \(calibrationNeeds(missing, speaker: "another speaker")) to calibrate."
+            translated("Turn on \(calibrationNeeds(missing, speaker: "another speaker")) to calibrate.", "请开启\(calibrationNeeds(missing, speaker: "another speaker"))以进行校准。")
         case .failed(let failure): calibrationFailure(failure)
         }
     }
@@ -664,23 +680,23 @@ struct UIStrings {
     func calibrateAllLine(_ line: CalibrateAllLine) -> String {
         switch line {
         case .ended(let end):
-            return calibrateAllEndReason(end) + " No delay was changed."
+            return calibrateAllEndReason(end) + translated(" No delay was changed.", " 未更改任何延迟。")
         case .againEnded(let name, let end):
-            return calibrateAllEndReason(end) + " The row for \(name) wasn't changed."
+            return calibrateAllEndReason(end) + translated(" The row for \(name) wasn't changed.", " \(name) 的设置未更改。")
         case .changedSinceMeasured:
-            return "A delay changed after the measurement, so nothing was applied. Calibrate again."
+            return translated("A delay changed after the measurement, so nothing was applied. Calibrate again.", "测量后延迟发生变化，因此未应用任何设置。请重新校准。")
         case .cannotMeasureAgain(let name, let missing):
-            return "Turn on \(calibrationNeeds(missing, speaker: name)) to measure it again."
+            return translated("Turn on \(calibrationNeeds(missing, speaker: name)) to measure it again.", "请开启 \(calibrationNeeds(missing, speaker: name)) 后重新测量。")
         case .applied:
-            return "New delays applied."
+            return translated("New delays applied.", "已应用新延迟。")
         case .undone:
-            return "The delays are back to what they were."
+            return translated("The delays are back to what they were.", "已恢复原延迟。")
         }
     }
 
     var calibrateAllNothingCertain: String { localized("calibrateAllNothingCertain", "No speaker was measured clearly, so there is nothing to apply.") }
     func calibrateAllFinished(clear: Int, total: Int) -> String {
-        "Calibration finished. \(clear) of \(total) measured clearly."
+        translated("Calibration finished. \(clear) of \(total) measured clearly.", "校准完成。\(clear)/\(total) 个扬声器测量清晰。")
     }
 
     // MARK: Main menu
@@ -743,7 +759,7 @@ struct UIStrings {
     /// One channel pair of an input device, counted from 1 as the device's
     /// own settings count them.
     func inputChannelPair(_ pair: InputChannelPair) -> String {
-        pair.isMono ? "Channel \(pair.left + 1)" : "Channels \(pair.left + 1)-\(pair.right + 1)"
+        pair.isMono ? translated("Channel \(pair.left + 1)", "声道 \(pair.left + 1)") : translated("Channels \(pair.left + 1)-\(pair.right + 1)", "声道 \(pair.left + 1)-\(pair.right + 1)")
     }
     /// The level meter under the source while an input device is captured,
     /// for VoiceOver: its name, and how full the bar is in steps of 10%.
@@ -752,7 +768,7 @@ struct UIStrings {
     /// The note under the source while an input device plays and an AirPlay
     /// speaker is on (`LiveInputAirPlayHint`); `tenths` of a second, shown as "1.8".
     func liveInputAirPlayHint(tenths: Int) -> String {
-        "AirPlay adds a \(tenths / 10).\(tenths % 10) s delay to every speaker. For live sound, use only speakers on this Mac."
+        translated("AirPlay adds a \(tenths / 10).\(tenths % 10) s delay to every speaker. For live sound, use only speakers on this Mac.", "AirPlay 会为所有扬声器增加 \(tenths / 10).\(tenths % 10) 秒延迟。实时音频请仅使用此 Mac 上的扬声器。")
     }
     var sourceSeveralApps: String { localized("sourceSeveralApps", "Several Apps") }
     var sourceMixOnly: String { localized("sourceMixOnly", "Only the Checked Apps") }
@@ -762,7 +778,7 @@ struct UIStrings {
     /// app words "all except" the same way.
     func sourceMixName(_ mode: AppMixMode, _ names: [String]) -> String {
         let list = names.joined(separator: ", ")
-        return mode == .only ? list : "All Apps Except \(list)"
+        return mode == .only ? list : translated("All Apps Except \(list)", "除 \(list) 外的所有应用")
     }
     let microphoneDenied = """
         AudioSync isn't allowed to use the microphone or other inputs.
@@ -770,52 +786,52 @@ struct UIStrings {
         """
 
     func sourceTerminated(name: String) -> String {
-        "\(name) quit, so streaming has stopped."
+        translated("\(name) quit, so streaming has stopped.", "\(name) 已退出，串流已停止。")
     }
 
     /// The source app quit and the source became the whole system (S227);
     /// `started` false when streaming couldn't start with it.
     func sourceSwitchedToSystem(name: String, started: Bool) -> String {
-        started ? "\(name) quit, so AudioSync switched to \(sourceSystem)."
-            : "\(name) quit, so the source is now \(sourceSystem), but streaming couldn't start with it. "
-                + "Turn streaming on again to retry."
+        started ? translated("\(name) quit, so AudioSync switched to \(sourceSystem).", "\(name) 已退出，AudioSync 已切换至 \(sourceSystem)。")
+            : translated("\(name) quit, so the source is now \(sourceSystem), but streaming couldn't start with it. ", "\(name) 已退出，音频来源已切换至 \(sourceSystem)，但无法开始串流。")
+                + translated("Turn streaming on again to retry.", "请重新开启串流后重试。")
     }
     /// A source or channel pair picked while streaming couldn't start, so
     /// the one before it plays on (S141); names as the source picker shows them.
     func sourceSwitchFailed(new: String, old: String) -> String {
-        "Couldn't start \(new), still on \(old)."
+        translated("Couldn't start \(new), still on \(old).", "无法启动 \(new)，仍使用 \(old)。")
     }
 
     /// An AirPlay speaker was switched off by AudioSync, not by the user.
     /// `onThisMac`: the phone turned it on, and a PIN or password is entered only at the Mac.
     func airPlayTurnedOff(name: String, reason: AirPlayPairing.Reason, onThisMac: Bool = false) -> String {
-        let place = onThisMac ? " on this Mac" : ""
+        let place = onThisMac ? translated(" on this Mac", "（在此 Mac 上）") : ""
         switch reason {
         case .unreachable:
-            return "\(name) couldn't be reached, so it's off.\nCheck it's on and on this network, then turn it on again."
+            return translated("\(name) couldn't be reached, so it's off.\nCheck it's on and on this network, then turn it on again.", "无法连接 \(name)，已关闭。\n请确认其已开启并处于同一网络，再重新开启。")
         case .needsPin:
-            return "\(name) needs pairing with a code, so it's off. Turn it on again\(place) to pair."
+            return translated("\(name) needs pairing with a code, so it's off. Turn it on again\(place) to pair.", "\(name) 需要配对码，已关闭。请重新开启\(place)以配对。")
         case .needsPassword:
-            return "\(name) asks for a password, so it's off. Turn it on again\(place) to enter it."
+            return translated("\(name) asks for a password, so it's off. Turn it on again\(place) to enter it.", "\(name) 需要密码，已关闭。请重新开启\(place)以输入密码。")
         case .stillNeedsCode:
-            return "\(name) still asks for a code after pairing, so it's off.\nIn the Home app, set its access to “Anyone on the Same Network”."
+            return translated("\(name) still asks for a code after pairing, so it's off.\nIn the Home app, set its access to “Anyone on the Same Network”.", "\(name) 配对后仍要求配对码，已关闭。\n请在家庭 App 中将访问权限设为“同一网络中的任何人”。")
         }
     }
 
     /// A receiver that asked for no PIN or password turned the session down
     /// before any pairing step, so the cause stays unnamed.
     func nativeAirPlayNotAccepted(name: String) -> String {
-        "\(name) didn't accept the connection, so it's off. Turn it on again to try once more."
+        translated("\(name) didn't accept the connection, so it's off. Turn it on again to try once more.", "\(name) 未接受连接，已关闭。请重新开启以重试。")
     }
 
     /// A native speaker kept answering busy until the sender gave up.
     func nativeAirPlayBusy(name: String) -> String {
-        "\(name) seems to be busy with another device, so it's off. Turn it on again once it's free."
+        translated("\(name) seems to be busy with another device, so it's off. Turn it on again once it's free.", "\(name) 似乎正被另一设备使用，已关闭。空闲后请重新开启。")
     }
 
     /// A native speaker kept turning the session down until the sender gave up.
     func nativeAirPlayRefused(name: String) -> String {
-        "\(name) declined the stream, so it's off. Turn it on again to try once more."
+        translated("\(name) declined the stream, so it's off. Turn it on again to try once more.", "\(name) 拒绝串流，已关闭。请重新开启后重试。")
     }
 
     /// A native speaker turned off because it asks for a PIN or password;
@@ -835,15 +851,15 @@ struct UIStrings {
     /// A PIN pairing ended without pairing, for another reason than a wrong
     /// PIN (which asks again).
     func nativeAirPlayPairingFailed(name: String) -> String {
-        "Pairing with \(name) didn't finish, so it's off. "
-            + "To try again, turn it on and enter the code it shows."
+        translated("Pairing with \(name) didn't finish, so it's off. ", "与 \(name) 的配对未完成，已关闭。")
+            + translated("To try again, turn it on and enter the code it shows.", "请重新开启并输入其显示的配对码。")
     }
 
     /// A pairing's receiver refused to show a code (403 to the code request).
     /// A Mac's Allow AirPlay for setting is one known cause, not the only one.
     func nativeAirPlayCodeRefused(name: String) -> String {
-        "\(name) won't show a pairing code, so it's off. "
-            + "On a Mac, set Allow AirPlay for to Anyone on the Same Network in AirPlay Receiver settings, then turn it on again."
+        translated("\(name) won't show a pairing code, so it's off. ", "\(name) 未显示配对码，已关闭。")
+            + translated("On a Mac, set Allow AirPlay for to Anyone on the Same Network in AirPlay Receiver settings, then turn it on again.", "在 Mac 的 AirPlay 接收器设置中，将允许 AirPlay 的对象设为同一网络中的任何人，再重新开启。")
     }
 
     /// AudioSync's own AirPlay sender couldn't start (or browse the network
@@ -851,22 +867,22 @@ struct UIStrings {
     var nativeAirPlayStopped: String { localized("nativeAirPlayStopped", "AirPlay stopped or couldn't start. AudioSync retries every 10 seconds.\nClick Retry to try now.") }
     /// AudioSync's own AirPlay sender can't play to this receiver.
     func nativeAirPlayCantPlay(name: String) -> String {
-        "AudioSync can't play to \(name), so it's off."
+        translated("AudioSync can't play to \(name), so it's off.", "AudioSync 无法向 \(name) 播放，已关闭。")
     }
 
     /// The receiver plays only AirPlay 2, and this launch runs without it.
     func nativeAirPlayNeedsAirPlay2(name: String) -> String {
-        "\(name) needs AirPlay 2, which this launch of AudioSync runs without, so it's off."
+        translated("\(name) needs AirPlay 2, which this launch of AudioSync runs without, so it's off.", "\(name) 需要 AirPlay 2，但本次启动未启用该协议，已关闭。")
     }
 
     /// The receiver turned NTP timing down, and PTP timing isn't available.
     func nativeAirPlayTimingUnavailable(name: String) -> String {
-        "\(name) can't get PTP timing, so it's off.\nClose any app on port 319 or 320, then turn it on again."
+        translated("\(name) can't get PTP timing, so it's off.\nClose any app on port 319 or 320, then turn it on again.", "\(name) 无法获取 PTP 时钟，已关闭。\n请关闭占用端口 319 或 320 的应用后重新开启。")
     }
 
     /// A paired receiver's pair-verify signature didn't check out (P56).
     func nativeAirPlayReceiverUnverified(name: String) -> String {
-        "\(name) didn't answer as the speaker you paired, so it's off.\nIf it's yours, use Forget Pairing and pair it again."
+        translated("\(name) didn't answer as the speaker you paired, so it's off.\nIf it's yours, use Forget Pairing and pair it again.", "\(name) 的响应与已配对设备不符，已关闭。\n如果是你的设备，请忘记配对后重新配对。")
     }
 
     /// PTP port 319 or 320 couldn't be bound (P158): the AirPlay 2 speakers
@@ -875,21 +891,21 @@ struct UIStrings {
     /// A newer AudioSync wrote the pairings file, its folder couldn't be found, or a write of it failed.
     var nativeAirPlayPairingsNotSaved: String { localized("nativeAirPlayPairingsNotSaved", "AudioSync couldn't save your AirPlay pairings, so changes are lost when it quits.\nFree up disk space if it's full.") }
     /// The pairings file was in the wrong format, so the next pairing replaces it.
-    let nativeAirPlayPairingsIgnored = "AudioSync couldn't read your AirPlay pairings when it started, "
-        + "so AirPlay speakers you paired ask for a code again."
+    var nativeAirPlayPairingsIgnored: String { translated("AudioSync couldn't read your AirPlay pairings when it started, " + "so AirPlay speakers you paired ask for a code again.", "AudioSync 启动时无法读取 AirPlay 配对记录，因此已配对的扬声器将再次要求配对码。") }
+
 
     /// Every AirPlay 2 place is taken: this one stays on and starts once
     /// one of them stops (P169, S285).
     func nativeAirPlayTooManyAirPlay2(name: String) -> String {
-        "AudioSync plays up to \(ASC_AIRPLAY2_SESSIONS) AirPlay 2 speakers at once, so \(name) waits. It starts once one of them stops."
+        translated("AudioSync plays up to \(ASC_AIRPLAY2_SESSIONS) AirPlay 2 speakers at once, so \(name) waits. It starts once one of them stops.", "AudioSync 最多同时播放 \(ASC_AIRPLAY2_SESSIONS) 个 AirPlay 2 扬声器，因此 \(name) 正在等待。其他扬声器停止后将开始播放。")
     }
     /// A speaker that takes only PTP while AudioSync runs PTP for speakers
     /// on another network: it stays on and starts once those stop (S285).
     func nativeAirPlayPtpOtherNetwork(name: String) -> String {
-        "\(name) waits while AudioSync plays to AirPlay 2 speakers on another network. Turn those speakers off and \(name) starts."
+        translated("\(name) waits while AudioSync plays to AirPlay 2 speakers on another network. Turn those speakers off and \(name) starts.", "AudioSync 正在向其他网络上的 AirPlay 2 扬声器播放，\(name) 正在等待。关闭那些扬声器后，\(name) 将开始播放。")
     }
     /// That notice's title.
-    func nativeAirPlayWaitingTitle(name: String) -> String { "\(name) waiting" }
+    func nativeAirPlayWaitingTitle(name: String) -> String { translated("\(name) waiting", "\(name) 正在等待") }
     /// Under the name of a speaker waiting for an AirPlay 2 place.
     var waitingForAirPlay2: String { localized("waitingForAirPlay2", "Waiting: too many AirPlay 2 speakers") }
     /// Under the name of a speaker waiting for PTP (S285).
@@ -900,14 +916,14 @@ struct UIStrings {
     /// trying to reach stays on, with this notice (S222).
     func nativeAirPlayRetrying(_ problem: NativeSpeakerEvent.Problem, name: String) -> String {
         switch problem {
-        case .connectionLost: return "\(name) lost its connection. AudioSync keeps trying to reconnect."
-        case .busy: return "\(name) is in use by another device."
-        case .refused, .incompatible: return "\(name) declined the stream. AudioSync tries again shortly."
-        default: return "\(name) isn't responding. AudioSync keeps trying to reach it."
+        case .connectionLost: return translated("\(name) lost its connection. AudioSync keeps trying to reconnect.", "\(name) 已断开连接，AudioSync 正在尝试重新连接。")
+        case .busy: return translated("\(name) is in use by another device.", "\(name) 正被另一设备使用。")
+        case .refused, .incompatible: return translated("\(name) declined the stream. AudioSync tries again shortly.", "\(name) 拒绝串流，AudioSync 将稍后重试。")
+        default: return translated("\(name) isn't responding. AudioSync keeps trying to reach it.", "\(name) 未响应，AudioSync 正在尝试连接。")
         }
     }
     /// That notice's title.
-    func nativeAirPlayReconnectingTitle(name: String) -> String { "\(name) reconnecting" }
+    func nativeAirPlayReconnectingTitle(name: String) -> String { translated("\(name) reconnecting", "\(name) 正在重新连接") }
     /// Under its name meanwhile.
     var reconnecting: String { localized("reconnecting", "Reconnecting…") }
     /// Under the name of a speaker switched on whose password prompt is
@@ -915,7 +931,7 @@ struct UIStrings {
     var waitingForPassword: String { localized("waitingForPassword", "Waiting for the password") }
     /// Under the name of a speaker switched on whose PIN prompt is queued or
     /// open: the speaker's name, as not every one is a TV (S223).
-    func enterCodeShown(on name: String) -> String { "Enter the code shown on \(name)" }
+    func enterCodeShown(on name: String) -> String { translated("Enter the code shown on \(name)", "输入 \(name) 上显示的配对码") }
     /// Under the name of an AirPlay speaker that is not announced on the
     /// network right now; it starts by itself once it is again (P215).
     var notOnNetwork: String { localized("notOnNetwork", "Not on the network right now, plays once it's back") }
@@ -943,7 +959,7 @@ struct UIStrings {
     var detailNotOnNetwork: String { localized("detailNotOnNetwork", "It plays by itself once it's back on the network.") }
     var detailStandby: String { localized("detailStandby", "The receiver turns its network off in standby, so AudioSync can't reach it.\nOn the receiver, choose Network > Network Control > Always On.") }
     var detailStandbyAside: String { localized("detailStandbyAside", "On older models the setting is called IP Control.") }
-    let detailWaitingForAirPlay2 = "AudioSync plays up to \(ASC_AIRPLAY2_SESSIONS) AirPlay 2 speakers at once. This one starts once one of them stops."
+    var detailWaitingForAirPlay2: String { translated("AudioSync plays up to \(ASC_AIRPLAY2_SESSIONS) AirPlay 2 speakers at once. This one starts once one of them stops.", "AudioSync 最多同时播放 \(ASC_AIRPLAY2_SESSIONS) 个 AirPlay 2 扬声器。其他扬声器停止后，此扬声器将开始播放。") }
     var detailWaitingForPtp: String { localized("detailWaitingForPtp", "AudioSync is playing to AirPlay 2 speakers on another network. Turn those speakers off and this one starts.") }
     var detailPairingNotYet: String { localized("detailPairingNotYet", "This speaker needs pairing, which AudioSync doesn't support for it yet.") }
     var detailCodeEveryTime: String { localized("detailCodeEveryTime", "This speaker asks for a code each time it connects, so auto-connect leaves it off. AudioSync asks you for the code when you turn the speaker on.") }
@@ -951,9 +967,9 @@ struct UIStrings {
     var detailMuted: String { localized("detailMuted", "Muted on the speaker itself.") }
     var detailMutedGroup: String { localized("detailMutedGroup", "Muted on the group itself.") }
     func statusTitle(name: String, status: String) -> String { "\(name): \(status)" }
-    func standbyTitle(name: String) -> String { "\(name) is in standby" }
+    func standbyTitle(name: String) -> String { translated("\(name) is in standby", "\(name) 处于待机状态") }
     /// The info button's VoiceOver label: "More about Standby on Living Room".
-    func statusInfoLabel(_ status: String, name: String) -> String { "More about \(status) on \(name)" }
+    func statusInfoLabel(_ status: String, name: String) -> String { translated("More about \(status) on \(name)", "查看 \(name) 的状态：\(status)") }
     var keepReachableInStandby: String { localized("keepReachableInStandby", "Keep Reachable in Standby…") }
     /// A row's short status and its popover: the status about now leads
     /// (standby, a Cast or AirPlay state), then what the speaker needs, then
@@ -967,7 +983,7 @@ struct UIStrings {
         else if taken { now = (statusInUse, inUseByAnotherDevice + ".") }
         else if let cast {
             switch cast.status {
-            case .connecting: now = ("Connecting…", nil)
+            case .connecting: now = (translated("Connecting…", "正在连接…"), nil)
             case .reconnecting: now = (self.reconnecting, nil)
             case .paused: now = (statusPaused, detailPaused)
             case .playing where cast.muted: now = (statusMuted, cast.group == nil ? detailMuted : detailMutedGroup)
@@ -1010,47 +1026,47 @@ struct UIStrings {
     }
     /// An Apple TV whose home theater group AudioSync plays to (P177).
     func nativeAirPlayPlaysThroughSpeakers(name: String) -> String {
-        "\(name) plays through its home theater, which AudioSync already uses, so it's off.\nTurn the group off to use the Apple TV."
+        translated("\(name) plays through its home theater, which AudioSync already uses, so it's off.\nTurn the group off to use the Apple TV.", "\(name) 通过家庭影院播放，而 AudioSync 已使用该家庭影院，因此已关闭。\n关闭该组即可使用 Apple TV。")
     }
     /// A home theater group whose Apple TV AudioSync plays to by itself (P177).
     func nativeAirPlayAppleTVPlays(name: String) -> String {
-        "AudioSync already plays to \(name)'s Apple TV, so the group is off.\nTurn the Apple TV off to use the group."
+        translated("AudioSync already plays to \(name)'s Apple TV, so the group is off.\nTurn the Apple TV off to use the group.", "AudioSync 已向 \(name) 的 Apple TV 播放，因此该组已关闭。\n关闭 Apple TV 即可使用该组。")
     }
     /// A member of a stereo pair or home theater group asks for a password
     /// AudioSync doesn't have, so the group went off (P176).
     func nativeAirPlayMemberNeedsPassword(member: String, target: String) -> String {
-        "\(member) in \(target) asks for a password, so \(target) is off. Turn \(target) on again to enter it."
+        translated("\(member) in \(target) asks for a password, so \(target) is off. Turn \(target) on again to enter it.", "\(target) 中的 \(member) 需要密码，因此 \(target) 已关闭。请重新开启 \(target) 并输入密码。")
     }
     /// A member of a stereo pair or home theater group switched on by
     /// itself while the group is listed (P176).
     func nativeAirPlayPlaysInGroup(name: String, group: String) -> String {
-        "\(name) plays as part of \(group), so it stays off by itself."
+        translated("\(name) plays as part of \(group), so it stays off by itself.", "\(name) 已作为 \(group) 的一部分播放，因此单独保持关闭。")
     }
 
     // MARK: AirPlay pairing prompt
 
-    func pairTitle(name: String) -> String { "Pair with \(name)" }
+    func pairTitle(name: String) -> String { translated("Pair with \(name)", "与 \(name) 配对") }
 
     func pairPasswordMessage(name: String) -> String {
-        "\(name) needs a password.\nEnter the one set in the Home app or the speaker's settings. Cancel turns the speaker off."
+        translated("\(name) needs a password.\nEnter the one set in the Home app or the speaker's settings. Cancel turns the speaker off.", "\(name) 需要密码。\n请输入家庭 App 或扬声器设置中的密码。取消将关闭扬声器。")
     }
 
     /// The password prompt again, after the receiver turned the last one down.
     func pairWrongPasswordMessage(name: String) -> String {
-        "\(name) didn't accept that password.\nEnter the one set in the Home app or the speaker's settings. Cancel turns the speaker off."
+        translated("\(name) didn't accept that password.\nEnter the one set in the Home app or the speaker's settings. Cancel turns the speaker off.", "\(name) 未接受该密码。\n请输入家庭 App 或扬声器设置中的密码。取消将关闭扬声器。")
     }
 
     /// AudioSync's own AirPlay sender pairs a receiver with the PIN it shows:
     /// an Apple TV, or a receiver reached over AirPlay 2. A receiver that asks
     /// for a code every time keeps no pairing, so its prompt doesn't promise one.
     func nativePairPINMessage(name: String, everyTime: Bool = false) -> String {
-        "Enter the 4-digit code shown on \(name)." + (everyTime ? "" : " You need it only once.") + " Cancel turns the speaker off."
+        translated("Enter the 4-digit code shown on \(name)." + (everyTime ? "" : " You need it only once.") + " Cancel turns the speaker off.", "请输入 \(name) 显示的 4 位配对码。" + (everyTime ? "" : "只需输入一次。") + "取消将关闭扬声器。")
     }
 
     /// The native PIN prompt again, after a PIN that didn't work (the
     /// receiver shows a code again, a new one or the same).
     func nativePairWrongPINMessage(name: String) -> String {
-        "That code didn't work. Enter the code \(name) shows now. Cancel turns the speaker off."
+        translated("That code didn't work. Enter the code \(name) shows now. Cancel turns the speaker off.", "配对码无效。请输入 \(name) 当前显示的配对码。取消将关闭扬声器。")
     }
 
     /// In an AirPlay speaker's menu while AudioSync keeps its PIN pairing.
@@ -1062,23 +1078,23 @@ struct UIStrings {
     var forgetPasswordHelp: String { localized("forgetPasswordHelp", "Removes the password AudioSync holds, so the speaker asks for it the next time you turn it on") }
     var pairPINOnlyPlaceholder: String { localized("pairPINOnlyPlaceholder", "Code") }
     var pairPasswordPlaceholder: String { localized("pairPasswordPlaceholder", "Password") }
-    func pairPINFieldLabel(name: String) -> String { "Code for \(name)" }
-    func pairPasswordFieldLabel(name: String) -> String { "Password for \(name)" }
+    func pairPINFieldLabel(name: String) -> String { translated("Code for \(name)", "\(name) 的配对码") }
+    func pairPasswordFieldLabel(name: String) -> String { translated("Password for \(name)", "\(name) 的密码") }
     var pair: String { localized("pair", "Pair") }
     /// Capture stopped on its own while streaming.
     func sourceStopped(_ error: SourceCapture.CaptureError, input: String) -> String {
         switch error {
         case .inputDisconnected, .inputNotFound:
-            return "\(deviceName(input)) was disconnected, so streaming has stopped. "
-                + "Plug it in again, or pick another source."
+            return translated("\(deviceName(input)) was disconnected, so streaming has stopped. ", "\(deviceName(input)) 已断开，串流已停止。")
+                + translated("Plug it in again, or pick another source.", "请重新接入或选择其他来源。")
         case .inputHandsFree:
             return inputHandsFree
         case .appNotRunning(let bundleID):
             return sourceTerminated(name: SourceApps.name(for: bundleID))
         case .appsNotRunning, .ownProcessUnknown, .tapNotCreated, .formatUnusable, .aggregateDeviceFailed,
              .ioProcNotStarted, .inputBusy:
-            return "AudioSync lost the audio from the selected source, so streaming has stopped. "
-                + "Turn streaming on again, or pick another source."
+            return translated("AudioSync lost the audio from the selected source, so streaming has stopped. ", "AudioSync 已失去所选来源的音频，串流已停止。")
+                + translated("Turn streaming on again, or pick another source.", "请重新开启串流或选择其他来源。")
         }
     }
 
@@ -1091,26 +1107,26 @@ struct UIStrings {
     /// Streaming is on but the source hasn't played anything yet.
     /// `permissionInDoubt`: a tap source, and no tap in this app run has heard sound.
     func waitingForAudio(_ app: String?, permissionInDoubt: Bool = false) -> String {
-        let waiting = app.map { "Waiting for audio from \($0)." } ?? "Waiting for audio."
+        let waiting = app.map { translated("Waiting for audio from \($0).", "正在等待 \($0) 的音频。") } ?? translated("Waiting for audio.", "正在等待音频。")
         if permissionInDoubt {
-            return waiting + "\nNo sound once it plays? In Privacy & Security → Screen & System Audio Recording, turn on “System Audio Recording Only”."
+            return waiting + translated("\nNo sound once it plays? In Privacy & Security → Screen & System Audio Recording, turn on “System Audio Recording Only”.", "\n播放后仍无声音？请在隐私与安全性 → 屏幕与系统音频录制中开启“仅系统音频录制”。")
         }
-        if let app { return "Waiting for audio from \(app). Start playback there and it streams right away." }
-        return "Waiting for audio. Play something and it streams right away."
+        if let app { return translated("Waiting for audio from \(app). Start playback there and it streams right away.", "正在等待 \(app) 的音频。开始播放后将立即串流。") }
+        return translated("Waiting for audio. Play something and it streams right away.", "正在等待音频。播放内容后将立即串流。")
     }
     /// Streaming runs but no audio arrives; `source` names the app, nil for
     /// the whole system or an input device.
     func captureNotWorking(_ source: String?) -> String {
-        "AudioSync gets no audio from \(source ?? "the selected source"). Click Open Settings and turn on “System Audio Recording Only”, then turn streaming off and on."
+        translated("AudioSync gets no audio from \(source ?? "the selected source"). Click Open Settings and turn on “System Audio Recording Only”, then turn streaming off and on.", "AudioSync 无法获取\(source ?? "所选来源")的音频。请打开设置，开启“仅系统音频录制”，再关闭并重新开启串流。")
     }
     /// A session that heard sound gets only silence while its source plays
     /// (S451); `input` for an input device, whose permission reads as off.
     func captureSilenced(_ source: String?, input: Bool) -> String {
         if input {
-            return "AudioSync lost microphone access, so every speaker is silent.\nClick Open Settings to allow it, then turn streaming off and on."
+            return translated("AudioSync lost microphone access, so every speaker is silent.\nClick Open Settings to allow it, then turn streaming off and on.", "AudioSync 已失去麦克风权限，所有扬声器均无声。\n请打开设置允许访问，再关闭并重新开启串流。")
         }
-        return "\(source ?? "The source") is playing, but AudioSync gets only silence. "
-            + "Turn its volume up, or click Open Settings and turn on “System Audio Recording Only”, then turn streaming off and on."
+            return translated("\(source ?? "The source") is playing, but AudioSync gets only silence. ", "\(source ?? "音频来源")正在播放，但 AudioSync 只收到静音。")
+            + translated("Turn its volume up, or click Open Settings and turn on “System Audio Recording Only”, then turn streaming off and on.", "请提高音量，或打开设置并开启“仅系统音频录制”，再关闭并重新开启串流。")
     }
 
     var unknownDevice: String { localized("unknownDevice", "Unknown device") }
@@ -1118,17 +1134,17 @@ struct UIStrings {
     func deviceName(_ name: String) -> String { name.isEmpty ? unknownDevice : name }
 
     /// A local output that stalled again before playing 5 s; it stays on (S334).
-    func outputLost(name: String) -> String { "\(name) was disconnected. It plays again as soon as it's back." }
+    func outputLost(name: String) -> String { translated("\(name) was disconnected. It plays again as soon as it's back.", "\(name) 已断开连接，重新连接后将继续播放。") }
 
     /// A local output another process holds in hog mode; it stays on (S331). Windows' words
     /// without its Sound settings step: hog mode is the holding app's choice, with no Mac setting.
     func outputBusy(name: String) -> String {
-        "\(name) is in use by another app.\nClose that app."
+        translated("\(name) is in use by another app.\nClose that app.", "\(name) 正被其他应用使用。\n请关闭该应用。")
     }
 
     /// A local output that ran away again within 30 s of its reopen; it plays on (S347).
     func outputLinkStruggling(name: String) -> String {
-        "\(name)'s link is struggling. Turn the speaker off and on again."
+        translated("\(name)'s link is struggling. Turn the speaker off and on again.", "\(name) 的连接不稳定。请关闭并重新开启扬声器。")
     }
 
     /// `refusedCaptureRate`: the capture rate (Hz) when that was the reason.
@@ -1136,15 +1152,15 @@ struct UIStrings {
         let shown = listed(names)
         let deviceName = shown.isEmpty ? unknownDevice : shown
         let one = names.count <= 1
-        let first = "\(deviceName) couldn't start, so " + (one ? "it's off. " : "they're off. ")
-        let again = one ? "turn the speaker on again." : "turn the speakers on again."
+        let first = translated("\(deviceName) couldn't start, so " + (one ? "it's off. " : "they're off. "), "\(deviceName) 无法启动，已关闭。")
+        let again = translated(one ? "turn the speaker on again." : "turn the speakers on again.", "重新开启扬声器。")
         guard let rate = refusedCaptureRate else {
-            return first + "Close any app using " + (one ? "it" : "them") + ", then " + again
+            return first + translated("Close any app using " + (one ? "it" : "them") + ", then ", "请关闭占用设备的应用，然后") + again
         }
         let highest = kiloHertz(Double(EngineParts.highestCaptureRate))
-        return first + "AudioSync captures the audio at \(kiloHertz(rate)), but plays it on local speakers "
-            + "only up to \(highest). In Audio MIDI Setup, set your Mac's output device, or the input device "
-            + "you stream from, to \(highest) or lower, then " + again
+        return first + translated("AudioSync captures the audio at \(kiloHertz(rate)), but plays it on local speakers ", "AudioSync 以 \(kiloHertz(rate)) 捕获音频，但本地扬声器")
+            + translated("only up to \(highest). In Audio MIDI Setup, set your Mac's output device, or the input device ", "最高只支持 \(highest)。请在音频 MIDI 设置中，将 Mac 的输出设备或串流输入设备")
+            + translated("you stream from, to \(highest) or lower, then ", "设为 \(highest) 或更低，然后") + again
     }
 
     /// "384 kHz", "352.8 kHz".
@@ -1167,24 +1183,24 @@ struct UIStrings {
     /// The audio core (linked into the app) couldn't build a session's parts,
     /// most likely because memory ran out.
     var engineSetupFailed: String { localized("engineSetupFailed", "AudioSync couldn't set up its audio engine, so streaming can't start.\nQuit AudioSync and open it again.") }
-    private let inputHandsFree = "The selected input is a Bluetooth headset's hands-free microphone, "
-        + "which AudioSync doesn't record from. Pick another source."
+    private var inputHandsFree: String { translated("The selected input is a Bluetooth headset's hands-free microphone, which AudioSync doesn't record from. Pick another source.", "所选输入为蓝牙耳机的通话麦克风，AudioSync 不支持从该设备录音。请选择其他来源。") }
+
 
     private var captureFailed: String { localized("captureFailed", "AudioSync couldn't capture the selected source.\nTurn streaming off and on, or pick another source.") }
     /// Status codes stay out of these messages; the caller logs them.
     private func captureFailureText(_ error: SourceCapture.CaptureError, input: String) -> String {
         switch error {
         case .appNotRunning(let bundleID):
-            return "\(SourceApps.name(for: bundleID)) is \(sourceNotRunningNote). Open it first, or pick another source."
+            return translated("\(SourceApps.name(for: bundleID)) is \(sourceNotRunningNote). Open it first, or pick another source.", "\(SourceApps.name(for: bundleID)) \(sourceNotRunningNote)。请先打开该应用或选择其他来源。")
         case .appsNotRunning(let bundleIDs):
-            return "\(listed(bundleIDs.map(SourceApps.name(for:)))) are \(sourceNotRunningNote). "
-                + "Open them first, or pick another source."
+            return translated("\(listed(bundleIDs.map(SourceApps.name(for:)))) are \(sourceNotRunningNote). ", "\(listed(bundleIDs.map(SourceApps.name(for:)))) \(sourceNotRunningNote)。")
+                + translated("Open them first, or pick another source.", "请先打开这些应用或选择其他来源。")
         case .ownProcessUnknown:
-            return "AudioSync couldn't capture its own sound to leave it out. Quit AudioSync and open it again."
+            return translated("AudioSync couldn't capture its own sound to leave it out. Quit AudioSync and open it again.", "AudioSync 无法捕获并排除自身声音。请退出并重新打开 AudioSync。")
         case .tapNotCreated, .formatUnusable, .aggregateDeviceFailed, .ioProcNotStarted, .inputBusy:
             return captureFailed
         case .inputNotFound, .inputDisconnected:
-            return "\(deviceName(input)) is not connected. Plug it in, or pick another source."
+            return translated("\(deviceName(input)) is not connected. Plug it in, or pick another source.", "\(deviceName(input)) 未连接。请接入或选择其他来源。")
         case .inputHandsFree:
             return inputHandsFree
         }
@@ -1199,14 +1215,14 @@ struct UIStrings {
     /// asked for and refused (`LocalNetworkHint.accessRefused`); until then
     /// the advice leaves it out.
     func airPlayNoneFound(hint: LocalNetworkHint = .none, localNetworkRefused: Bool = false) -> String {
-        UIStrings.withNetworkAdvice("No AirPlay speakers found yet.", hint: hint, refused: localNetworkRefused)
+        withNetworkAdvice(translated("No AirPlay speakers found yet.", "尚未发现 AirPlay 扬声器。"), hint: hint, refused: localNetworkRefused)
     }
-    private static func withNetworkAdvice(_ text: String, hint: LocalNetworkHint, refused: Bool) -> String {
+    private func withNetworkAdvice(_ text: String, hint: LocalNetworkHint, refused: Bool) -> String {
         guard hint == .none else { return text }
         return text + " " + (refused ? networkAdvice : sameNetworkAdvice)
     }
-    private static let sameNetworkAdvice = "Make sure this Mac is on the same network as your speakers."
-    private static let networkAdvice = "Allow AudioSync in System Settings → Privacy & Security → Local Network."
+    private var sameNetworkAdvice: String { translated("Make sure this Mac is on the same network as your speakers.", "请确保此 Mac 与扬声器处于同一网络。") }
+    private var networkAdvice: String { translated("Allow AudioSync in System Settings → Privacy & Security → Local Network.", "请在系统设置 → 隐私与安全性 → 本地网络中允许 AudioSync。") }
     var thisMacNone: String { localized("thisMacNone", "No built-in output") }
     /// Connected Speakers while AirPlay discovery takes its first look.
     var lookingForSpeakers: String { localized("lookingForSpeakers", "Looking for speakers…") }
@@ -1229,19 +1245,19 @@ struct UIStrings {
         case .pci: return "PCI"
         case .avb: return "AVB"
         case .virtual: return localized("tagVirtual", "Virtual")
-        case .aggregate: return "Aggregate"
-        case .other: return "Other"
+        case .aggregate: return translated("Aggregate", "聚合设备")
+        case .other: return translated("Other", "其他")
         }
     }
 
     /// A network speaker's type followed by its kind's word (P245): "AirPlay, TV".
     func speakerTag(_ tag: String, product: ProductKind) -> String {
         switch product {
-        case .tv: return "\(tag), TV"
-        case .setTop: return "\(tag), Streaming box"
-        case .speaker: return "\(tag), Smart speaker"
-        case .soundbar: return "\(tag), Soundbar or receiver"
-        case .computer: return "\(tag), Computer"
+        case .tv: return translated("\(tag), TV", "\(tag)，电视")
+        case .setTop: return translated("\(tag), Streaming box", "\(tag)，机顶盒")
+        case .speaker: return translated("\(tag), Smart speaker", "\(tag)，智能扬声器")
+        case .soundbar: return translated("\(tag), Soundbar or receiver", "\(tag)，条形音箱或接收器")
+        case .computer: return translated("\(tag), Computer", "\(tag)，电脑")
         case .unknown: return tag
         }
     }
@@ -1270,18 +1286,18 @@ struct UIStrings {
     /// tooltip of the compact panel's glyph.
     func deviceVolumeHint(_ hint: DeviceVolumeHint) -> String {
         switch hint {
-        case .low(let n): return "macOS volume is \(percent(n))"
-        case .muted: return "Muted in macOS"
-        case .mutedAndLow(let n): return "Muted in macOS, volume \(percent(n))"
+        case .low(let n): return translated("macOS volume is \(percent(n))", "macOS 音量为 \(percent(n))")
+        case .muted: return translated("Muted in macOS", "macOS 已静音")
+        case .mutedAndLow(let n): return translated("Muted in macOS, volume \(percent(n))", "macOS 已静音，音量为 \(percent(n))")
         }
     }
 
     /// The one-click fix after the hint.
     func deviceVolumeFix(_ hint: DeviceVolumeHint) -> String {
         switch hint {
-        case .low: return "Set to \(percent(DeviceVolumeHint.fixPercent))"
-        case .muted: return "Unmute"
-        case .mutedAndLow: return "Unmute at \(percent(DeviceVolumeHint.fixPercent))"
+        case .low: return translated("Set to \(percent(DeviceVolumeHint.fixPercent))", "设为 \(percent(DeviceVolumeHint.fixPercent))")
+        case .muted: return translated("Unmute", "取消静音")
+        case .mutedAndLow: return translated("Unmute at \(percent(DeviceVolumeHint.fixPercent))", "取消静音并设为 \(percent(DeviceVolumeHint.fixPercent))")
         }
     }
 
@@ -1289,9 +1305,9 @@ struct UIStrings {
     /// "MacBook Pro Speakers: macOS volume is 13%".
     func deviceVolumeHintLabel(_ hint: DeviceVolumeHint, name: String) -> String {
         switch hint {
-        case .low(let n): return "\(name): macOS volume is \(percent(n))"
-        case .muted: return "\(name): muted in macOS"
-        case .mutedAndLow(let n): return "\(name): muted in macOS, volume \(percent(n))"
+        case .low(let n): return translated("\(name): macOS volume is \(percent(n))", "\(name)：macOS 音量为 \(percent(n))")
+        case .muted: return translated("\(name): muted in macOS", "\(name)：macOS 已静音")
+        case .mutedAndLow(let n): return translated("\(name): muted in macOS, volume \(percent(n))", "\(name)：macOS 已静音，音量为 \(percent(n))")
         }
     }
 
@@ -1305,18 +1321,18 @@ struct UIStrings {
     var deviceVolumeHelp: String { localized("deviceVolumeHelp", "macOS has its own volume for each output, and it limits AudioSync's slider.") }
     /// The built-in speakers' value button, where other local rows show their delay: "System 60%".
     func systemVolumeValue(_ value: Int, muted: Bool = false) -> String {
-        muted ? "System muted" : "System \(percent(value))"
+        muted ? translated("System muted", "系统已静音") : translated("System \(percent(value))", "系统 \(percent(value))")
     }
 
     /// That button's tooltip and VoiceOver hint.
-    func systemVolumeHelp(name: String) -> String { "Sets the macOS volume of \(name)" }
+    func systemVolumeHelp(name: String) -> String { translated("Sets the macOS volume of \(name)", "设置 \(name) 的 macOS 音量") }
 
     /// That button's VoiceOver label, its visible word first so Voice Control finds it.
     var systemVolumeButton: String { localized("systemVolumeButton", "System volume") }
     /// The line above the slider in the built-in speakers' panel.
     var systemVolumeTitle: String { localized("systemVolumeTitle", "macOS volume") }
     /// The panel's slider, for VoiceOver.
-    func systemVolumeSlider(of name: String) -> String { "macOS volume of \(name)" }
+    func systemVolumeSlider(of name: String) -> String { translated("macOS volume of \(name)", "\(name) 的 macOS 音量") }
 
     /// Under that slider when the device turned down the level set on it.
     var systemVolumeRefused: String { localized("systemVolumeRefused", "This output didn't accept the new volume.") }
@@ -1351,45 +1367,45 @@ struct UIStrings {
     var newZoneItem: String { localized("newZoneItem", "New Zone…") }
     var removeFromZone: String { localized("removeFromZone", "Remove from Zone") }
     var renameZone: String { localized("renameZone", "Rename…") }
-    func renameMessage(_ name: String) -> String { "Enter a new name for “\(name)”." }
+    func renameMessage(_ name: String) -> String { translated("Enter a new name for “\(name)”.", "请输入“\(name)”的新名称。") }
     var deleteZone: String { localized("deleteZone", "Delete Zone") }
     /// The question Delete Zone asks first, as Windows asks it.
-    func deleteZoneTitle(_ name: String) -> String { "Delete “\(name)”?" }
+    func deleteZoneTitle(_ name: String) -> String { translated("Delete “\(name)”?", "删除“\(name)”？") }
     var deleteZoneMessage: String { localized("deleteZoneMessage", "Its speakers go back to the speaker list.") }
     var deleteZoneConfirm: String { localized("deleteZoneConfirm", "Delete") }
     /// A zone header's count; `zoneWaiting` follows it when a member waits.
-    func zoneCount(on: Int, of total: Int) -> String { "\(on) of \(total) on" }
-    func zoneWaiting(_ n: Int) -> String { ", \(n) waiting" }
+    func zoneCount(on: Int, of total: Int) -> String { translated("\(on) of \(total) on", "已开启 \(on)/\(total) 个") }
+    func zoneWaiting(_ n: Int) -> String { translated(", \(n) waiting", "，\(n) 个等待中") }
     /// Ends the count of a zone whose members that are on all wait: " · Waiting: …".
     func zoneWaitNote(_ note: String) -> String { " · \(note)" }
     /// A zone none of whose members is here.
-    func zoneNoneHere(_ total: Int) -> String { "None of \(total) found" }
+    func zoneNoneHere(_ total: Int) -> String { translated("None of \(total) found", "未发现任何设备（共 \(total) 个）") }
     /// A zone none of whose members is here because they all play as a stereo pair.
-    func zonePlayingInPair(_ total: Int) -> String { "\(total) playing in a pair" }
+    func zonePlayingInPair(_ total: Int) -> String { translated("\(total) playing in a pair", "\(total) 个正在配对组中播放") }
     /// A zone with no member, until it is deleted.
     var zoneEmpty: String { localized("zoneEmpty", "No speakers") }
     /// A zone header's VoiceOver label and value.
-    func zoneLabel(_ name: String) -> String { "\(name), zone" }
+    func zoneLabel(_ name: String) -> String { translated("\(name), zone", "\(name)，分区") }
     func zoneValue(on: Int, of total: Int, waiting: Int) -> String {
-        "\(on) of \(total) speaker\(total == 1 ? "" : "s") on" + (waiting > 0 ? zoneWaiting(waiting) : "")
+        translated("\(on) of \(total) speaker\(total == 1 ? "" : "s") on", "已开启 \(on)/\(total) 个扬声器") + (waiting > 0 ? zoneWaiting(waiting) : "")
     }
-    func showZoneSpeakers(_ name: String) -> String { "Show speakers in \(name)" }
-    func hideZoneSpeakers(_ name: String) -> String { "Hide speakers in \(name)" }
+    func showZoneSpeakers(_ name: String) -> String { translated("Show speakers in \(name)", "显示 \(name) 中的扬声器") }
+    func hideZoneSpeakers(_ name: String) -> String { translated("Hide speakers in \(name)", "隐藏 \(name) 中的扬声器") }
     /// A new zone's name when none was typed.
-    func numberedZone(_ n: Int) -> String { "Zone \(n)" }
+    func numberedZone(_ n: Int) -> String { translated("Zone \(n)", "分区 \(n)") }
     /// A zone member's compact row under its own section, after the full
     /// rows: the label above them (shown in capitals), what VoiceOver reads
     /// for its switch and for the chip that goes to its zone, and its menu.
     var inZones: String { localized("inZones", "In a zone") }
-    func inZoneLabel(_ speaker: String, zone: String) -> String { "\(speaker), in \(zone)" }
-    func goToZoneLabel(_ zone: String) -> String { "Go to \(zone)" }
+    func inZoneLabel(_ speaker: String, zone: String) -> String { translated("\(speaker), in \(zone)", "\(speaker)，位于 \(zone)") }
+    func goToZoneLabel(_ zone: String) -> String { translated("Go to \(zone)", "前往 \(zone)") }
     var goToZone: String { localized("goToZone", "Go to Zone") }
     /// In a zone member's ⋯ menu under its zone: the other members go off.
     var onlyThisSpeaker: String { localized("onlyThisSpeaker", "Only This Speaker") }
     /// A zone member that plays as part of a stereo pair or home theater (S247).
-    func zoneMemberInTarget(_ target: String) -> String { "Plays as part of \(target)" }
+    func zoneMemberInTarget(_ target: String) -> String { translated("Plays as part of \(target)", "作为 \(target) 的一部分播放") }
     /// The zone menu's way to put that target in the member's place.
-    func useTargetInstead(_ target: String) -> String { "Use \(target) Instead" }
+    func useTargetInstead(_ target: String) -> String { translated("Use \(target) Instead", "改用 \(target)") }
     /// A stereo pair or home theater in a zone while this launch runs without AirPlay 2.
     var needsAirPlay2: String { localized("needsAirPlay2", "Needs AirPlay 2") }
     /// A zone member that isn't listed right now.
@@ -1397,8 +1413,8 @@ struct UIStrings {
     /// A Cast member a zone click left off (S246).
     var castStayedOff: String { localized("castStayedOff", "Stayed off, since one Cast speaker plays at a time") }
     /// What VoiceOver says after Move to Zone and Delete Zone.
-    func speakerMovedToZone(_ speaker: String, zone: String) -> String { "\(speaker) moved to \(zone)" }
-    func zoneDeleted(_ name: String) -> String { "\(name) deleted" }
+    func speakerMovedToZone(_ speaker: String, zone: String) -> String { translated("\(speaker) moved to \(zone)", "\(speaker) 已移至 \(zone)") }
+    func zoneDeleted(_ name: String) -> String { translated("\(name) deleted", "\(name) 已删除") }
     /// The notice at the first launch after the groups became zones (S248).
     var groupsBecameZones: String { localized("groupsBecameZones", "Your groups are zones now. Each zone has its own volume, and its speakers show under it.") }
     // MARK: Speaker presets (S259 to S269)
@@ -1412,7 +1428,7 @@ struct UIStrings {
     var presetFieldLabel: String { localized("presetFieldLabel", "Preset name") }
     var presetPlaceholder: String { localized("presetPlaceholder", "Evening, Party…") }
     /// A new preset's name when none was typed.
-    func numberedPreset(_ n: Int) -> String { "Preset \(n)" }
+    func numberedPreset(_ n: Int) -> String { translated("Preset \(n)", "预设 \(n)") }
     var renamePreset: String { localized("renamePreset", "Rename…") }
     var updatePreset: String { localized("updatePreset", "Update to Current Settings") }
     var deletePreset: String { localized("deletePreset", "Delete") }
@@ -1425,19 +1441,19 @@ struct UIStrings {
     var presetInUseMark: String { localized("presetInUseMark", "In use") }
     /// A preset list row's second line: what the preset holds.
     func presetSummary(speakers: Int, master: Double) -> String {
-        "\(speakers) \(speakers == 1 ? "speaker" : "speakers"), master \(Int(master.rounded()))%"
+        translated("\(speakers) \(speakers == 1 ? "speaker" : "speakers"), master \(Int(master.rounded()))%", "\(speakers) 个扬声器，主音量 \(Int(master.rounded()))%")
     }
     var showPresetList: String { localized("showPresetList", "Show presets") }
     var hidePresetList: String { localized("hidePresetList", "Hide presets") }
     /// What VoiceOver says after Save, Update and Delete.
-    func presetSaved(_ name: String) -> String { "\(name) saved" }
-    func presetUpdated(_ name: String) -> String { "\(name) updated" }
-    func presetDeleted(_ name: String) -> String { "\(name) deleted" }
+    func presetSaved(_ name: String) -> String { translated("\(name) saved", "\(name) 已保存") }
+    func presetUpdated(_ name: String) -> String { translated("\(name) updated", "\(name) 已更新") }
+    func presetDeleted(_ name: String) -> String { translated("\(name) deleted", "\(name) 已删除") }
     /// The notice after a recall that left stored speakers off (S265).
     var presetLeftOffTitle: String { localized("presetLeftOffTitle", "Some speakers stayed off") }
-    func presetLeftOff(_ preset: String, _ list: String) -> String { "“\(preset)” is on. Stayed off: \(list)." }
+    func presetLeftOff(_ preset: String, _ list: String) -> String { translated("“\(preset)” is on. Stayed off: \(list).", "“\(preset)”已开启。保持关闭：\(list)。") }
     func presetNothingChanged(_ preset: String, _ list: String) -> String {
-        "Nothing changed: no speaker in “\(preset)” can play now. \(list)."
+        translated("Nothing changed: no speaker in “\(preset)” can play now. \(list).", "未更改：“\(preset)”中没有扬声器可播放。\(list)。")
     }
     func presetMemberLeftOff(_ name: String, _ reason: String) -> String { "\(name) (\(reason))" }
     func presetMemberList(_ items: [String]) -> String { items.joined(separator: ", ") }
@@ -1448,22 +1464,22 @@ struct UIStrings {
     var renameSpeaker: String { localized("renameSpeaker", "Rename…") }
     /// The name field's VoiceOver label; the field's placeholder is the
     /// system name, which an empty field brings back.
-    func nameField(for name: String) -> String { "Name for \(name)" }
+    func nameField(for name: String) -> String { translated("Name for \(name)", "\(name) 的名称") }
     /// What VoiceOver adds on a speaker's or a zone's rename field, as on Windows.
     var speakerNameFieldHint: String { localized("speakerNameFieldHint", "Press Return to apply or Escape to cancel. Leave it empty for the device's own name.") }
     var zoneNameFieldHint: String { localized("zoneNameFieldHint", "Press Return to apply or Escape to cancel.") }
     /// The tooltip on a speaker's name: the full name, which the row may
     /// truncate, then how to rename it.
     func speakerNameHelp(name: String, system: String, renamed: Bool) -> String {
-        renamed ? "\(name)\nDevice name: \(system). Double-click to rename." : "\(name)\nDouble-click to rename."
+        renamed ? translated("\(name)\nDevice name: \(system). Double-click to rename.", "\(name)\n设备名称：\(system)。双击重命名。") : translated("\(name)\nDouble-click to rename.", "\(name)\n双击重命名。")
     }
     /// The same in the menu bar panel, where a click switches the speaker
     /// and nothing renames it.
     func panelNameHelp(name: String, renamedFrom: String?) -> String {
-        renamedFrom.map { "\(name)\nDevice name: \($0)" } ?? name
+        renamedFrom.map { translated("\(name)\nDevice name: \($0)", "\(name)\n设备名称：\($0)") } ?? name
     }
     /// What VoiceOver adds after a renamed speaker's label.
-    func renamedSpeaker(system: String) -> String { "device name \(system)" }
+    func renamedSpeaker(system: String) -> String { translated("device name \(system)", "设备名称 \(system)") }
     /// Last in a speaker's ⋯ menu and right-click menu; never on the reference.
     var hideSpeaker: String { localized("hideSpeaker", "Hide Speaker") }
     var hideSpeakerHelp: String { localized("hideSpeakerHelp", "Turns the speaker off and takes it out of the speaker lists. Hidden Speakers brings it back.") }
@@ -1471,19 +1487,19 @@ struct UIStrings {
     var panelAllHidden: String { localized("panelAllHidden", "Every speaker is hidden.") }
     var panelConnectedHidden: String { localized("panelConnectedHidden", "Every connected speaker is hidden.") }
     /// What VoiceOver says after Hide Speaker and after choosing a hidden speaker.
-    func speakerHidden(_ name: String) -> String { "\(name) hidden" }
-    func speakerShown(_ name: String) -> String { "\(name) shown" }
+    func speakerHidden(_ name: String) -> String { translated("\(name) hidden", "\(name) 已隐藏") }
+    func speakerShown(_ name: String) -> String { translated("\(name) shown", "\(name) 已显示") }
     /// The submenu in the Speakers menu and the list in Settings.
     var hiddenSpeakers: String { localized("hiddenSpeakers", "Hidden Speakers") }
     var noHiddenSpeakers: String { localized("noHiddenSpeakers", "No hidden speakers") }
     /// The button beside a hidden speaker in Settings; VoiceOver hears which one.
     var unhide: String { localized("unhide", "Unhide") }
-    func unhideLabel(_ entry: String) -> String { "Unhide \(entry)" }
+    func unhideLabel(_ entry: String) -> String { translated("Unhide \(entry)", "取消隐藏 \(entry)") }
     func hiddenSpeakerEntry(name: String, kind: String) -> String {
         kind.isEmpty ? name : "\(name) (\(kind))"
     }
     func hiddenSpeakerEntryAbsent(name: String, kind: String) -> String {
-        kind.isEmpty ? "\(name) (not found)" : "\(name) (\(kind), not found)"
+        kind.isEmpty ? translated("\(name) (not found)", "\(name)（未找到）") : translated("\(name) (\(kind), not found)", "\(name)（\(kind)，未找到）")
     }
     /// A section whose every speaker is hidden.
     var allSpeakersHidden: String { localized("allSpeakersHidden", "Every speaker here is hidden. Unhide them in Settings, in the gear menu.") }
@@ -1531,32 +1547,32 @@ struct UIStrings {
     var launchAtLoginMoveToApplications: String { localized("launchAtLoginMoveToApplications", "Move AudioSync to the Applications folder and open it from there to turn on Launch at Login.") }
     var launchAtLoginOffFailed: String { localized("launchAtLoginOffFailed", "macOS didn't let AudioSync stop launching at login.\nRemove it in System Settings → General → Login Items.") }
     func automationDenied(_ app: String) -> String {
-        "AudioSync can't control \(app), so Now Playing can't show its track.\nClick Open Settings to allow it."
+        translated("AudioSync can't control \(app), so Now Playing can't show its track.\nClick Open Settings to allow it.", "AudioSync 无法控制 \(app)，因此无法显示其正在播放的曲目。\n请打开设置允许访问。")
     }
     var openSettings: String { localized("openSettings", "Open Settings") }
     var openSettingsHint: String { localized("openSettingsHint", "Opens System Settings at the right privacy setting") }
     /// The explanation shown before a feature makes macOS ask for `permission`.
     func permissionTitle(_ permission: Permission) -> String {
         switch permission {
-        case .localNetwork: return "Find speakers on your network"
-        case .audioCapture: return "Capture your Mac's audio"
-        case .microphone: return "Use the microphone or an input"
-        case .automation: return "Show Now Playing for Spotify and Music"
-        case .accessibility: return "Let the volume keys change AudioSync's volume"
+        case .localNetwork: return translated("Find speakers on your network", "查找网络中的扬声器")
+        case .audioCapture: return translated("Capture your Mac's audio", "捕获 Mac 的音频")
+        case .microphone: return translated("Use the microphone or an input", "使用麦克风或输入设备")
+        case .automation: return translated("Show Now Playing for Spotify and Music", "显示 Spotify 和音乐的正在播放信息")
+        case .accessibility: return translated("Let the volume keys change AudioSync's volume", "允许音量键控制 AudioSync 音量")
         }
     }
     func permissionReason(_ permission: Permission) -> String {
         switch permission {
         case .localNetwork:
-            return "AudioSync looks for AirPlay and Google Cast speakers on your network. macOS asks you to allow this next."
+            return translated("AudioSync looks for AirPlay and Google Cast speakers on your network. macOS asks you to allow this next.", "AudioSync 会搜索网络中的 AirPlay 和 Google Cast 扬声器。接下来 macOS 将请求授权。")
         case .audioCapture:
-            return "AudioSync captures the audio you pick so it can play it on your speakers. macOS asks you to allow this next."
+            return translated("AudioSync captures the audio you pick so it can play it on your speakers. macOS asks you to allow this next.", "AudioSync 捕获所选音频以在扬声器上播放。接下来 macOS 将请求授权。")
         case .microphone:
-            return "AudioSync listens to the input you pick, or the microphone when you calibrate.\nmacOS asks you next."
+            return translated("AudioSync listens to the input you pick, or the microphone when you calibrate.\nmacOS asks you next.", "AudioSync 监听所选输入或校准时使用的麦克风。\n接下来 macOS 将请求授权。")
         case .automation:
-            return "Now Playing reads the track from Spotify and Music and gives you their play controls. macOS asks once for each app."
+            return translated("Now Playing reads the track from Spotify and Music and gives you their play controls. macOS asks once for each app.", "正在播放功能读取 Spotify 和音乐的曲目信息并提供播放控制。macOS 会为每个应用请求一次授权。")
         case .accessibility:
-            return "While streaming is on, the volume keys change AudioSync's master volume. macOS asks you to allow AudioSync under Accessibility next."
+            return translated("While streaming is on, the volume keys change AudioSync's master volume. macOS asks you to allow AudioSync under Accessibility next.", "串流开启时，音量键将控制 AudioSync 主音量。接下来 macOS 将请求辅助功能授权。")
         }
     }
     var permissionContinue: String { localized("permissionContinue", "Continue") }
@@ -1571,24 +1587,24 @@ struct UIStrings {
     func setupDetail(_ permission: Permission) -> String {
         switch permission {
         case .localNetwork:
-            return "Finds AirPlay and Google Cast speakers. In System Settings → Privacy & Security → Local Network."
+            return translated("Finds AirPlay and Google Cast speakers. In System Settings → Privacy & Security → Local Network.", "查找 AirPlay 和 Google Cast 扬声器。位于系统设置 → 隐私与安全性 → 本地网络。")
         case .audioCapture:
-            return "Plays what your Mac plays on your speakers. In System Settings → Privacy & Security → Screen & System Audio Recording."
+            return translated("Plays what your Mac plays on your speakers. In System Settings → Privacy & Security → Screen & System Audio Recording.", "在扬声器上播放 Mac 的声音。位于系统设置 → 隐私与安全性 → 屏幕与系统音频录制。")
         case .microphone:
-            return "For an input device as the source, or to calibrate a speaker with the microphone."
+            return translated("For an input device as the source, or to calibrate a speaker with the microphone.", "用于选择输入设备作为音频来源，或使用麦克风校准扬声器。")
         case .automation:
-            return "Shows the track playing in Spotify or Music. macOS asks once for each app."
+            return translated("Shows the track playing in Spotify or Music. macOS asks once for each app.", "显示 Spotify 或音乐当前播放的曲目。macOS 为每个应用请求一次授权。")
         case .accessibility:
-            return "Only while Volume Keys Control AudioSync is on in Settings. In System Settings → Privacy & Security → Accessibility."
+            return translated("Only while Volume Keys Control AudioSync is on in Settings. In System Settings → Privacy & Security → Accessibility.", "仅在设置中开启音量键控制 AudioSync 时使用。位于系统设置 → 隐私与安全性 → 辅助功能。")
         }
     }
     func setupState(_ state: SetupRowState) -> String {
         switch state {
-        case .notAsked: return "Not asked yet"
-        case .waiting: return "Waiting for your answer"
-        case .allowed: return "Allowed"
-        case .denied: return "Not allowed"
-        case .askedUnknown: return "Asked. If you didn't allow it, turn it on in System Settings."
+        case .notAsked: return translated("Not asked yet", "尚未请求")
+        case .waiting: return translated("Waiting for your answer", "等待你的选择")
+        case .allowed: return translated("Allowed", "已允许")
+        case .denied: return translated("Not allowed", "未允许")
+        case .askedUnknown: return translated("Asked. If you didn't allow it, turn it on in System Settings.", "已请求。如果未允许，请在系统设置中开启。")
         }
     }
     var setupAllow: String { localized("setupAllow", "Allow Access") }
@@ -1602,11 +1618,11 @@ struct UIStrings {
     /// VoiceOver's name for a row's Open Settings button.
     func setupOpenSettings(_ permission: Permission) -> String {
         switch permission {
-        case .localNetwork: return "\(openSettings), Local Network"
-        case .audioCapture: return "\(openSettings), Screen & System Audio Recording"
-        case .microphone: return "\(openSettings), Microphone"
-        case .automation: return "\(openSettings), Automation"
-        case .accessibility: return "\(openSettings), Accessibility"
+        case .localNetwork: return translated("\(openSettings), Local Network", "\(openSettings)， 本地网络")
+        case .audioCapture: return translated("\(openSettings), Screen & System Audio Recording", "\(openSettings)，屏幕与系统音频录制")
+        case .microphone: return translated("\(openSettings), Microphone", "\(openSettings)，麦克风")
+        case .automation: return translated("\(openSettings), Automation", "\(openSettings)，自动化")
+        case .accessibility: return translated("\(openSettings), Accessibility", "\(openSettings)，辅助功能")
         }
     }
     /// The app menu item that opens the window again.
@@ -1618,15 +1634,15 @@ struct UIStrings {
     func setupState(_ permission: Permission, _ state: SetupRowState) -> String {
         switch (permission, state) {
         case (.audioCapture, .allowed):
-            return "Allowed. AudioSync heard your Mac's audio."
+            return translated("Allowed. AudioSync heard your Mac's audio.", "已允许。AudioSync 已收到 Mac 音频。")
         case (.audioCapture, .askedUnknown):
-            return "Asked. macOS doesn't report the answer, so this turns to Allowed the first time AudioSync hears your Mac's audio."
+            return translated("Asked. macOS doesn't report the answer, so this turns to Allowed the first time AudioSync hears your Mac's audio.", "已请求。macOS 不报告授权结果，因此首次收到 Mac 音频时将显示已允许。")
         case (.accessibility, .notAsked):
-            return "Not asked yet. macOS asks the first time you start streaming with this switch on."
+            return translated("Not asked yet. macOS asks the first time you start streaming with this switch on.", "尚未请求。开启此开关并首次开始串流时，macOS 会请求授权。")
         case (.accessibility, .denied):
-            return "Not allowed. The volume keys keep changing the Mac's volume."
+            return translated("Not allowed. The volume keys keep changing the Mac's volume.", "未允许。音量键仍控制 Mac 音量。")
         case (_, .denied):
-            return "Not allowed. Turn it on in System Settings."
+            return translated("Not allowed. Turn it on in System Settings.", "未允许。请在系统设置中开启。")
         default:
             return setupState(state)
         }
@@ -1639,37 +1655,37 @@ struct UIStrings {
     func setupAutomation(_ names: [String], _ verdicts: [AutomationConsent.Verdict]) -> String {
         zip(names, verdicts).map { player -> String in
             switch player.1 {
-            case .allowed: return "\(player.0) allowed."
-            case .denied: return "\(player.0) not allowed."
-            case .undecided: return "\(player.0) not asked yet."
+            case .allowed: return translated("\(player.0) allowed.", "\(player.0) 已允许。")
+            case .denied: return translated("\(player.0) not allowed.", "\(player.0) 未允许。")
+            case .undecided: return translated("\(player.0) not asked yet.", "\(player.0) 尚未请求。")
             }
         }.joined(separator: " ")
     }
     func setupName(_ permission: Permission) -> String {
         switch permission {
-        case .localNetwork: return "Local Network"
-        case .audioCapture: return "Audio capture"
-        case .microphone: return "Microphone"
-        case .automation: return "Now Playing"
-        case .accessibility: return "Volume keys"
+        case .localNetwork: return translated("Local Network", "本地网络")
+        case .audioCapture: return translated("Audio capture", "音频捕获")
+        case .microphone: return translated("Microphone", "麦克风")
+        case .automation: return translated("Now Playing", "正在播放")
+        case .accessibility: return translated("Volume keys", "音量键")
         }
     }
     func setupSummaryHeading(_ summary: SetupSummary) -> String {
-        summary.ready ? "Ready to stream" : "Not ready to stream"
+        summary.ready ? translated("Ready to stream", "可以开始串流") : translated("Not ready to stream", "尚未准备好串流")
     }
     func setupSummaryLine(_ summary: SetupSummary) -> String {
         var parts: [String] = []
         if !summary.missing.isEmpty {
-            let names = summary.missing.map(setupName).joined(separator: " and ")
-            parts.append(names + (summary.missing.count > 1 ? " are" : " is") + " not allowed yet.")
+            let names = summary.missing.map(setupName).joined(separator: translated(" and ", "、"))
+            parts.append(names + translated((summary.missing.count > 1 ? " are" : " is") + " not allowed yet.", " 尚未允许。"))
         }
         if summary.captureUnconfirmed {
-            parts.append("Audio capture is confirmed the first time AudioSync hears sound.")
+            parts.append(translated("Audio capture is confirmed the first time AudioSync hears sound.", "AudioSync 首次收到声音时将确认音频捕获权限。"))
         }
         if !summary.refused.isEmpty {
-            parts.append("Not allowed, used only when you need them: \(summary.refused.map(setupName).joined(separator: ", ")).")
+            parts.append(translated("Not allowed, used only when you need them: \(summary.refused.map(setupName).joined(separator: ", ")).", "未允许，仅在需要时使用：\(summary.refused.map(setupName).joined(separator: ", "))。"))
         }
-        return parts.isEmpty ? "Everything AudioSync asked for is allowed." : parts.joined(separator: " ")
+        return parts.isEmpty ? translated("Everything AudioSync asked for is allowed.", "AudioSync 请求的所有权限均已允许。") : parts.joined(separator: " ")
     }
     /// VoiceOver's line when a row turns allowed or refused.
     func setupAnnouncement(_ permission: Permission, _ state: SetupRowState) -> String {
@@ -1699,8 +1715,8 @@ struct UIStrings {
     /// relative to (S181). Without the Mac's built-in speakers listed, the
     /// values only count against each other.
     func offsetHint(hasReference: Bool) -> String {
-        (hasReference ? "Compared with the built-in speakers." : "Lowest value plays first.")
-            + " Early? Raise it. Late? Lower it."
+        (hasReference ? translated("Compared with the built-in speakers.", "以内置扬声器为参考。") : translated("Lowest value plays first.", "数值最小的扬声器先播放。"))
+            + translated(" Early? Raise it. Late? Lower it.", " 提前？调高。滞后？调低。")
     }
     /// The AirPlay delay (S178, S181): one field, the user's extra delay A.
     var airPlayDelay: String { localized("airPlayDelay", "AirPlay Delay") }
@@ -1738,9 +1754,9 @@ struct UIStrings {
     /// A stereo pair or home theater group: its kind and members, or the
     /// members that are missing (P176, P181).
     func airPlayTargetNote(_ target: AirPlayTargetRow) -> String {
-        let kind = target.kind == .stereoPair ? "Stereo pair" : "Home theater group"
+        let kind = target.kind == .stereoPair ? translated("Stereo pair", "立体声组合") : translated("Home theater group", "家庭影院组")
         if target.incomplete {
-            return target.missing.isEmpty ? kind + ", a speaker is missing" : kind + ", missing " + listed(target.missing)
+            return target.missing.isEmpty ? kind + translated(", a speaker is missing", "，缺少一个扬声器") : kind + translated(", missing ", "，缺少 ") + listed(target.missing)
         }
         return target.members.isEmpty ? kind : kind + ": " + listed(target.members)
     }
@@ -1748,25 +1764,25 @@ struct UIStrings {
     /// group is one, with its members once it reports them; nil otherwise.
     func castNote(_ row: CastRow) -> String? {
         switch row.status {
-        case .connecting: return "Connecting…"
-        case .reconnecting: return "Reconnecting…"
+        case .connecting: return translated("Connecting…", "正在连接…")
+        case .reconnecting: return translated("Reconnecting…", "正在重新连接…")
         case .paused: return castPaused
-        case .playing where row.muted: return row.group == nil ? "Muted on the speaker" : "Muted on the group"
+        case .playing where row.muted: return row.group == nil ? translated("Muted on the speaker", "扬声器已静音") : translated("Muted on the group", "群组已静音")
         case .playing, .idle: return row.group.map(castGroupNote) ?? (row.manual ? castAddedByAddress : nil)
         }
     }
     var castPaused: String { localized("castPaused", "Paused on the speaker") }
     func castGroupNote(_ members: CastGroupMembers) -> String {
         switch members {
-        case .notReported: return "Google Cast group"
-        case .unknown: return "Google Cast group, members unknown"
-        case .known(let names): return "Google Cast group: " + listed(names)
+        case .notReported: return translated("Google Cast group", "Google Cast 群组")
+        case .unknown: return translated("Google Cast group, members unknown", "Google Cast 群组，成员未知")
+        case .known(let names): return translated("Google Cast group: ", "Google Cast 群组：") + listed(names)
         }
     }
     /// "A", "A and B", "A, B and C".
     func listed(_ names: [String]) -> String {
         guard let last = names.last, names.count > 1 else { return names.first ?? "" }
-        return names.dropLast().joined(separator: ", ") + " and " + last
+        return names.dropLast().joined(separator: translated(", ", "、")) + translated(" and ", "和") + last
     }
     /// Under a Cast speaker's volume while it connects or plays.
     var castMute: String { localized("castMute", "Mute") }
@@ -1827,7 +1843,7 @@ struct UIStrings {
         }
         switch (airPlayNone, cast) {
         case (true, .noneFound):
-            return UIStrings.withNetworkAdvice("No AirPlay or Google Cast speakers found yet.", hint: hint, refused: refused)
+            return withNetworkAdvice(translated("No AirPlay or Google Cast speakers found yet.", "尚未发现 AirPlay 或 Google Cast 扬声器。"), hint: hint, refused: refused)
         case (true, .quiet): return airPlayNoneFound(hint: hint, localNetworkRefused: refused)
         case (true, _):
             return airPlayNoneFound(hint: hint, localNetworkRefused: refused) + " "
@@ -1839,46 +1855,46 @@ struct UIStrings {
     func castList(_ state: CastListState, hint: LocalNetworkHint = .none, localNetworkRefused: Bool = false) -> String? {
         switch state {
         case .quiet: return nil
-        case .searching: return "Looking for Google Cast speakers…"
+        case .searching: return translated("Looking for Google Cast speakers…", "正在搜索 Google Cast 扬声器…")
         case .noneFound:
-            return UIStrings.withNetworkAdvice("No Google Cast speakers found yet.", hint: hint,
+            return withNetworkAdvice(translated("No Google Cast speakers found yet.", "尚未发现 Google Cast 扬声器。"), hint: hint,
                                                refused: localNetworkRefused)
-        case .failed: return "AudioSync can't look for Google Cast speakers right now. Restart AudioSync to try again."
+        case .failed: return translated("AudioSync can't look for Google Cast speakers right now. Restart AudioSync to try again.", "AudioSync 当前无法搜索 Google Cast 扬声器。请重新启动后重试。")
         }
     }
 
     /// The notice when the Cast sender stopped working with `speaker` on.
     func castSenderStopped(speaker: String) -> String {
-        "Google Cast stopped working, so \(speaker) is off. Restart AudioSync."
+        translated("Google Cast stopped working, so \(speaker) is off. Restart AudioSync.", "Google Cast 已停止工作，\(speaker) 已关闭。请重新启动 AudioSync。")
     }
 
     /// The notice when the AirPlay speakers can't wait as long as the Cast
     /// speaker's offset asks; `tenths` of a second, shown as "1.5".
     func airPlayAheadOfCast(tenths: Int, speaker: String) -> String {
-        "AirPlay speakers play about \(tenths / 10).\(tenths % 10) s ahead of \(speaker): they wait 20 s at most.\nLower its offset to keep them together."
+        translated("AirPlay speakers play about \(tenths / 10).\(tenths % 10) s ahead of \(speaker): they wait 20 s at most.\nLower its offset to keep them together.", "AirPlay 扬声器比 \(speaker) 提前约 \(tenths / 10).\(tenths % 10) 秒播放：最多等待 20 秒。\n请减小其偏移以保持同步。")
     }
 
     /// The notice when a Cast speaker can't play, or stopped, and is off.
     func castProblem(_ problem: CastProblem, name: String) -> String {
         switch problem {
         case .busy:
-            return "Only one Google Cast speaker can play at a time, so \(name) stays off. Turn the other one off first."
+            return translated("Only one Google Cast speaker can play at a time, so \(name) stays off. Turn the other one off first.", "一次只能播放一个 Google Cast 扬声器，因此 \(name) 保持关闭。请先关闭另一个。")
         case .notResponding:
-            return "\(name) isn't responding, so it's off. Check that it's on and on this Mac's network, then turn it on again."
+            return translated("\(name) isn't responding, so it's off. Check that it's on and on this Mac's network, then turn it on again.", "\(name) 未响应，已关闭。请确认已开启且与 Mac 位于同一网络，再重新开启。")
         case .refused:
-            return "\(name) declined the stream, so it's off. Turn it on again to try once more."
+            return translated("\(name) declined the stream, so it's off. Turn it on again to try once more.", "\(name) 拒绝串流，已关闭。请重新开启后重试。")
         case .blocked:
-            return "\(name) couldn't reach the stream on this Mac, so it's off.\nAllow AudioSync in System Settings → Network → Firewall."
+            return translated("\(name) couldn't reach the stream on this Mac, so it's off.\nAllow AudioSync in System Settings → Network → Firewall.", "\(name) 无法访问 Mac 上的串流，已关闭。\n请在系统设置 → 网络 → 防火墙中允许 AudioSync。")
         case .takenOver:
-            return "\(name) stopped AudioSync's stream, so it's off. Turn it on again to stream to it."
+            return translated("\(name) stopped AudioSync's stream, so it's off. Turn it on again to stream to it.", "\(name) 停止了 AudioSync 的串流，已关闭。请重新开启后播放。")
         case .connectionLost:
-            return "\(name) lost its connection, so it's off. Turn it on again to reconnect."
+            return translated("\(name) lost its connection, so it's off. Turn it on again to reconnect.", "\(name) 已断开连接，已关闭。请重新开启后连接。")
         case .searchStopped:
-            return "AudioSync stopped looking for Google Cast speakers, so \(name) is off. Restart AudioSync to try again."
+            return translated("AudioSync stopped looking for Google Cast speakers, so \(name) is off. Restart AudioSync to try again.", "AudioSync 已停止搜索 Google Cast 扬声器，因此 \(name) 已关闭。请重新启动后重试。")
         case .notGenuine:
-            return "\(name) couldn't prove it's a genuine Google Cast speaker, so it's off.\nIf you trust it, remove it and add it again."
+            return translated("\(name) couldn't prove it's a genuine Google Cast speaker, so it's off.\nIf you trust it, remove it and add it again.", "\(name) 无法证明是真实的 Google Cast 扬声器，已关闭。\n若信任该设备，请移除后重新添加。")
         case .unauthenticated:
-            return "\(name) didn't prove it's a genuine Google Cast speaker, but plays anyway.\nTurn it off if you don't know it."
+            return translated("\(name) didn't prove it's a genuine Google Cast speaker, but plays anyway.\nTurn it off if you don't know it.", "\(name) 未能证明是真实的 Google Cast 扬声器，但仍在播放。\n若不认识该设备，请关闭它。")
         }
     }
 
@@ -1888,23 +1904,23 @@ struct UIStrings {
     var equalizerCustom: String { localized("equalizerCustom", "Custom") }
     var equalizerReset: String { localized("equalizerReset", "Reset") }
     var equalizerPreamp: String { localized("equalizerPreamp", "Pre") }
-    func equalizerCaption(maxGain: Int) -> String { "±\(maxGain) dB · applied to every speaker" }
+    func equalizerCaption(maxGain: Int) -> String { translated("±\(maxGain) dB · applied to every speaker", "±\(maxGain) dB · 应用于所有扬声器") }
     var equalizerPreampAccessibility: String { localized("equalizerPreampAccessibility", "Preamp") }
     /// The label in front of the equalizer's picker of presets and saved curves.
     var equalizerCurve: String { localized("equalizerCurve", "Curve") }
     var equalizerSaveCurve: String { localized("equalizerSaveCurve", "Save Curve…") }
-    func equalizerRenameCurve(_ name: String) -> String { "Rename “\(name)”…" }
-    func equalizerDeleteCurve(_ name: String) -> String { "Delete “\(name)”" }
+    func equalizerRenameCurve(_ name: String) -> String { translated("Rename “\(name)”…", "重命名“\(name)”…") }
+    func equalizerDeleteCurve(_ name: String) -> String { translated("Delete “\(name)”", "删除“\(name)”") }
     var saveCurveTitle: String { localized("saveCurveTitle", "Save Curve") }
     var saveCurveMessage: String { localized("saveCurveMessage", "Saves the ten bands under this name and replaces a curve with the same name. The preamp isn't saved.") }
     var curveNameField: String { localized("curveNameField", "Curve name") }
     var save: String { localized("save", "Save") }
     var renameCurveTitle: String { localized("renameCurveTitle", "Rename Curve") }
-    func numberedCurve(_ n: Int) -> String { "Curve \(n)" }
-    func curvesFull(_ n: Int) -> String { "You can keep up to \(n) saved curves. Delete one, then save again." }
-    func curveNameTaken(_ name: String) -> String { "Another saved curve is already called “\(name)”." }
+    func numberedCurve(_ n: Int) -> String { translated("Curve \(n)", "曲线 \(n)") }
+    func curvesFull(_ n: Int) -> String { translated("You can keep up to \(n) saved curves. Delete one, then save again.", "最多可保存 \(n) 条曲线。请删除一条后再保存。") }
+    func curveNameTaken(_ name: String) -> String { translated("Another saved curve is already called “\(name)”.", "已有一条保存的曲线名为“\(name)”。") }
     /// The Equalizer card's VoiceOver value while the equalizer is on.
-    func equalizerCardOn(_ curve: String) -> String { "On, \(curve)" }
+    func equalizerCardOn(_ curve: String) -> String { translated("On, \(curve)", "已开启，\(curve)") }
 
     /// The curve the picker shows: a preset's name, a saved curve's, or Custom.
     func equalizerCurveName(_ match: Equalizer.CurveMatch?, saved: [Equalizer.Curve]) -> String {
@@ -1917,18 +1933,18 @@ struct UIStrings {
 
     func equalizerPreset(_ id: Equalizer.PresetID) -> String {
         switch id {
-        case .flat: return "Flat"
-        case .bassBoost: return "Bass Boost"
-        case .bassCut: return "Bass Cut"
-        case .trebleBoost: return "Treble Boost"
-        case .vocal: return "Vocal"
-        case .rock: return "Rock"
-        case .pop: return "Pop"
-        case .jazz: return "Jazz"
-        case .classical: return "Classical"
-        case .electronic: return "Electronic"
-        case .loudness: return "Loudness"
-        case .smallSpeakers: return "Small Speakers"
+        case .flat: return translated("Flat", "平直")
+        case .bassBoost: return translated("Bass Boost", "低音增强")
+        case .bassCut: return translated("Bass Cut", "低音削减")
+        case .trebleBoost: return translated("Treble Boost", "高音增强")
+        case .vocal: return translated("Vocal", "人声")
+        case .rock: return translated("Rock", "摇滚")
+        case .pop: return translated("Pop", "流行")
+        case .jazz: return translated("Jazz", "爵士")
+        case .classical: return translated("Classical", "古典")
+        case .electronic: return translated("Electronic", "电子")
+        case .loudness: return translated("Loudness", "响度增强")
+        case .smallSpeakers: return translated("Small Speakers", "小型扬声器")
         }
     }
 
@@ -1979,12 +1995,12 @@ struct UIStrings {
     var webRemoteStepOpen: String { localized("webRemoteStepOpen", "Open AudioSync from the new icon and enter the pairing code.") }
     var webRemoteOrderIPhone: String { localized("webRemoteOrderIPhone", "Do step 2 first: a pairing made in Safari doesn't carry over to the Home Screen app.") }
     var webRemoteOrderAndroid: String { localized("webRemoteOrderAndroid", "Do step 2 before you enter the code, so you pair in the app you'll use.") }
-    func webRemoteQRLabel(_ address: String) -> String { "QR code for \(address)" }
+    func webRemoteQRLabel(_ address: String) -> String { translated("QR code for \(address)", "\(address) 的二维码") }
     var webRemoteNoAddress: String { localized("webRemoteNoAddress", "This Mac has no address on a home network right now. Connect it to your Wi-Fi or Ethernet network.") }
     var webRemoteCodeTitle: String { localized("webRemoteCodeTitle", "Pairing Code") }
     /// Spaced out so VoiceOver reads the digits one by one.
     func webRemoteCodeLabel(_ code: String) -> String {
-        "Pairing code " + code.map(String.init).joined(separator: " ")
+        translated("Pairing code ", "配对码 ") + code.map(String.init).joined(separator: " ")
     }
     var webRemoteCodeNote: String { localized("webRemoteCodeNote", "Each code works once, for 10 minutes. New Code makes a fresh one.") }
     var webRemoteCodeExpired: String { localized("webRemoteCodeExpired", "This code has expired. Click New Code to pair another phone.") }
@@ -1993,9 +2009,9 @@ struct UIStrings {
     var webRemoteDevicesTitle: String { localized("webRemoteDevicesTitle", "Paired Devices") }
     func webRemoteDevices(_ count: Int) -> String {
         switch count {
-        case 0: return "No paired devices"
-        case 1: return "1 paired device"
-        default: return "\(count) paired devices"
+        case 0: return translated("No paired devices", "没有已配对的设备")
+        case 1: return translated("1 paired device", "1 个已配对设备")
+        default: return translated("\(count) paired devices", "\(count) 个已配对设备")
         }
     }
     var webRemoteForgetAll: String { localized("webRemoteForgetAll", "Forget All Remote Devices") }
@@ -2004,11 +2020,11 @@ struct UIStrings {
     var webRemoteUsePort: String { localized("webRemoteUsePort", "Use Port") }
     var webRemotePortRange: String { localized("webRemotePortRange", "Enter a port from 1024 to 65535.") }
     func webRemotePortInUse(_ port: Int) -> String {
-        "Another app uses port \(port), so the web remote can't start. Enter another port and click Use Port."
+        translated("Another app uses port \(port), so the web remote can't start. Enter another port and click Use Port.", "其他应用占用了端口 \(port)，网页遥控无法启动。请输入其他端口并点击使用端口。")
     }
     func webRemoteListenFailed(_ port: Int) -> String {
-        "AudioSync couldn't open port \(port) on this Mac, so the web remote can't start. "
-            + "Enter another port and click Use Port."
+        translated("AudioSync couldn't open port \(port) on this Mac, so the web remote can't start. ", "AudioSync 无法在此 Mac 上打开端口 \(port)，网页遥控无法启动。")
+            + translated("Enter another port and click Use Port.", "请输入其他端口并点击使用端口。")
     }
     var webRemoteStartFailed: String { localized("webRemoteStartFailed", "The web remote couldn't start. Turn it off and on again.") }
     var webRemotePlainHTTP: String { localized("webRemotePlainHTTP", "The page uses plain HTTP, so use the web remote only on your home network.") }
@@ -2016,7 +2032,7 @@ struct UIStrings {
     var remoteTurnOnInApp: String { localized("remoteTurnOnInApp", "Asks for a code: turn it on in AudioSync on the Mac") }
     /// A zone or preset turned on from the phone left out a speaker that asks
     /// for a code: its prompt would wait on the Mac with nobody there.
-    func remotePairFirst(_ speaker: String) -> String { "\(speaker) stayed off. Pair it on this Mac first." }
+    func remotePairFirst(_ speaker: String) -> String { translated("\(speaker) stayed off. Pair it on this Mac first.", "\(speaker) 保持关闭。请先在此 Mac 上完成配对。") }
 
     // MARK: Guide
 
@@ -2272,9 +2288,9 @@ struct UIStrings {
     /// Each Guide illustration goes just before the line that starts with this text.
     func guideArtAnchor(_ art: GuideArt) -> String {
         switch art {
-        case .source: return "First Steps"
-        case .delay: return "- Zones:"
-        case .classes: return "Notices"
+        case .source: return translated("First Steps", "快速入门")
+        case .delay: return translated("- Zones:", "- 分区：")
+        case .classes: return translated("Notices", "通知")
         }
     }
 
@@ -2282,11 +2298,11 @@ struct UIStrings {
     func guideArtDescription(_ art: GuideArt) -> String {
         switch art {
         case .source:
-            return "The sound of the whole system or one app going into AudioSync, which plays it on several speakers and headphones at once."
+            return translated("The sound of the whole system or one app going into AudioSync, which plays it on several speakers and headphones at once.", "整个系统或单个应用的声音进入 AudioSync，再同时播放到多个扬声器和耳机。")
         case .delay:
-            return "Two speakers playing the same sound toward a listener. The second starts later, held back by its delay, so their waves line up."
+            return translated("Two speakers playing the same sound toward a listener. The second starts later, held back by its delay, so their waves line up.", "两个扬声器向听者播放相同声音。第二个通过延迟稍后开始，使声波对齐。")
         case .classes:
-            return "Left: local and AirPlay speakers playing in step. Right: a Google Cast speaker starting after an offset you set by ear."
+            return translated("Left: local and AirPlay speakers playing in step. Right: a Google Cast speaker starting after an offset you set by ear.", "左：本地和 AirPlay 扬声器同步播放。右：Google Cast 扬声器按手动设定的偏移开始播放。")
         }
     }
 

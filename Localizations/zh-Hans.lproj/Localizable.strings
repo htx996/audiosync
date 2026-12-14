@@ -361,3 +361,5 @@
 "tagBuiltIn" = "内置";
 "tagBluetooth" = "蓝牙";
 "tagVirtual" = "虚拟";
+
+"languageQuitToApply" = "退出应用以应用语言";

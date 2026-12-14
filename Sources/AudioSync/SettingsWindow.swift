@@ -203,9 +203,12 @@ struct SettingsView: View {
                     .labelsHidden()
                     .fixedSize()
                 }
-                Text(t.languageRestart)
-                    .font(.caption)
-                    .foregroundStyle(Brand.secondaryText)
+                if language != UIStrings.launchLanguage {
+                    Text(t.languageRestart)
+                        .font(.caption)
+                        .foregroundStyle(Brand.secondaryText)
+                    Button(t.languageQuitToApply) { NSApp.terminate(nil) }
+                }
                 Divider()
                 SwitchRow(title: t.launchAtLogin, isOn: Binding(get: { model.launchAtLogin },
                                                                 set: { model.actions.setLaunchAtLogin($0) }))
