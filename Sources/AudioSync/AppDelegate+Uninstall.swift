@@ -39,7 +39,7 @@ extension AppDelegate {
         runQuitSteps()
         DebugTrace.flush()
 
-        // Do not touch other apps, even when the media provider reads their caches.
+        // Do not touch other apps or their caches.
         let library = home.appendingPathComponent("Library", isDirectory: true)
         let paths = [
             library.appendingPathComponent("Application Support/AudioSync"),

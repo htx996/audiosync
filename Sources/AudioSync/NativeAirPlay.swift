@@ -669,12 +669,6 @@ final class NativeAirPlay {
         }
         if !taken {
             DispatchQueue.main.async { DebugTrace.log("[AudioSync] native AirPlay: the sender turned the track info down") }
-        } else if !large.isEmpty {
-            let count = large.count
-            let smallCount = small.count
-            DispatchQueue.main.async {
-                DebugTrace.log("[AudioSync] native AirPlay: cover queued, large \(count) bytes, small \(smallCount) bytes")
-            }
         }
     }
 

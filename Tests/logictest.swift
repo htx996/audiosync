@@ -2319,19 +2319,6 @@ do {
             && !NowPlayingMonitor.adapterFollows(spotify, source: .system)
             && !NowPlayingMonitor.adapterFollows("com.apple.Music", source: .system),
           "adapter: follows the source like the scripted players, and leaves Spotify and Music to their scripts")
-    check(NowPlayingMonitor.youkuWindowTitle("疾风劲草 第9集 09-电视剧-高清完整正版视频在线观看-优酷") == "疾风劲草 第9集"
-            && NowPlayingMonitor.youkuWindowTitle("疾风劲草 第8集 08-电视剧-高清完整正版视频在线观看-优酷") == "疾风劲草 第8集"
-            && NowPlayingMonitor.youkuWindowTitle("Film 2-电影-高清完整正版视频在线观看-优酷") == "Film 2"
-            && NowPlayingMonitor.youkuWindowTitle("优酷") == nil,
-          "youku: video window titles keep the episode and reject non-video windows")
-    check(NowPlayingMonitor.youkuArtworkNames("疾风劲草 第9集") == ["疾风劲草 第9集", "疾风劲草"]
-            && NowPlayingMonitor.youkuArtworkNames("../secret").isEmpty,
-          "youku: local artwork prefers the exact episode, falls back to series, and rejects path separators")
-    check(VideoArtworkProvider.matches(URL(fileURLWithPath: "/cache/疾风劲草.jpg"), title: "疾风劲草")
-            && !VideoArtworkProvider.matches(URL(fileURLWithPath: "/cache/疾风劲草2.jpg"), title: "疾风劲草")
-            && !VideoArtworkProvider.matches(URL(fileURLWithPath: "/cache/疾风劲草.json"), title: "疾风劲草")
-            && VideoArtworkProvider.cacheRoots(bundleID: "../other", home: URL(fileURLWithPath: "/test")).isEmpty,
-          "video artwork: exact titles and image types only; reject bundle path traversal")
     let pausedSong = NowPlayingMonitor.Track(bundleID: spotify, appName: "Spotify", title: "Song", artist: "Band",
                                              album: "Record", isPlaying: false, artwork: nil)
     let scriptedCases: [(NowPlayingMonitor.Track?, [NowPlayingMonitor.Track], String?)] = [

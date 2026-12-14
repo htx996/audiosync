@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: fork-macos-${{ github.ref }}
+  group: fork-macos-test.yml-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

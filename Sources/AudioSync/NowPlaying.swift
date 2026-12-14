@@ -1,5 +1,4 @@
 import AppKit
-import ApplicationServices
 import CoreImage
 import ImageIO
 
@@ -51,7 +50,7 @@ final class NowPlayingMonitor {
             a.bundleID == b.bundleID && a.title == b.title && a.artist == b.artist
                 && a.album == b.album && a.isPlaying == b.isPlaying && a.playerState == b.playerState
                 && a.shuffle == b.shuffle && a.repeatMode == b.repeatMode && a.commands == b.commands
-                && a.artwork === b.artwork && a.songID == b.songID && a.artPending == b.artPending
+                && (a.artwork == nil) == (b.artwork == nil)
         }
     }
 
@@ -500,8 +499,6 @@ final class NowPlayingMonitor {
     private let scripts = DispatchQueue(label: "io.github.yassersutojoyo.audiosync.nowplaying")
     private let adapterSends = DispatchQueue(label: "io.github.yassersutojoyo.audiosync.nowplaying.adapter")
     private var adapterArt = NowPlayingAdapter.ArtTries()
-    private var youkuArtwork: (url: URL, modified: Date?, image: NSImage)?
-    private var videoArtworkProvider = VideoArtworkProvider()
     private var artworkCache = ArtCache<NSImage>()      // "bundleID|title|album" or cover URL → image
     private var aheadOf: String?                         // the song whose next covers were read
     private var artRead = ArtRead()
@@ -647,10 +644,6 @@ final class NowPlayingMonitor {
         let mayAsk = mayRaisePrompt
         let running = runningPlayers
         let source = self.source
-        // Snapshot the app on the main queue, like the scripted players.
-        let youkuPID = Self.adapterFollows(Self.youkuBundleID, source: source)
-            ? NSRunningApplication.runningApplications(withBundleIdentifier: Self.youkuBundleID).first?.processIdentifier
-            : nil
         scripts.async { [weak self] in
             guard let self else { return }
             // Here, not on main: a refresh queued behind a slow command reads after it landed.
@@ -678,11 +671,7 @@ final class NowPlayingMonitor {
                 if found != nil { break }
             }
             let other = found == nil ? self.adapterReading(source: source) : nil
-            // Prefer a playing MediaRemote item; a paused unrelated player
-            // must not hide the video app currently producing audio.
-            let video = found == nil && other?.isPlaying != true
-                ? youkuPID.flatMap { self.youkuReading(pid: $0) } : nil
-            var next = Self.pick(found: found, paused: paused, lastPlayed: lastPlayed, other: video ?? other)
+            var next = Self.pick(found: found, paused: paused, lastPlayed: lastPlayed, other: other)
             if var t = next, t.commands == nil {
                 (t.artwork, t.artPending) = self.artwork(for: t)
                 if t.artwork == nil {
@@ -856,92 +845,6 @@ final class NowPlayingMonitor {
                             shuffle: modes.shuffle, repeatMode: modes.repeatMode, songID: parts[4]))
     }
 
-    static let youkuBundleID = "com.youku.mac"
-
-    /// A verified video-window title, not the home, search or login window.
-    /// Keep the episode number but remove the duplicate number and SEO suffix.
-    static func youkuWindowTitle(_ raw: String) -> String? {
-        guard raw.hasSuffix("-优酷"),
-              let marker = raw.range(of: "-高清完整正版视频在线观看-优酷", options: .backwards)
-        else { return nil }
-        let head = String(raw[..<marker.lowerBound])
-        guard let split = head.lastIndex(of: "-") else { return nil }
-        let category = head[head.index(after: split)...]
-        guard ["电视剧", "电影", "综艺", "动漫", "纪录片", "少儿"].contains(String(category)) else { return nil }
-        var title = String(head[..<split]).trimmingCharacters(in: .whitespacesAndNewlines)
-        title = title.replacingOccurrences(of: #"\s+(\d+)\s*$"#, with: "", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        // Strip a trailing duplicate episode number only when the title
-        // contains an episode marker; film titles can legitimately end in digits.
-        if !title.contains("集") && !title.contains("期") {
-            title = String(head[..<split]).trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        return title.isEmpty ? nil : title
-    }
-
-    /// User-supplied series artwork is a safe offline fallback. Prefer an
-    /// exact episode filename over the series name and never guess a web image.
-    static func youkuArtworkNames(_ title: String) -> [String] {
-        let series = title.replacingOccurrences(of: #"\s*第\s*\d+\s*[集期].*$"#, with: "", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return [title, series].enumerated().compactMap { index, value in
-            guard !value.isEmpty, value != ".", value != "..",
-                  !value.contains("/"), !value.contains("\\"),
-                  index == 0 || value != title else { return nil }
-            return value
-        }
-    }
-
-    private func youkuReading(pid: pid_t) -> Track? {
-        guard AXIsProcessTrusted() else {
-            artLog("Now Playing Youku: Accessibility access is missing")
-            return nil
-        }
-        guard AudioProcesses.hasRunningOutput(appPID: pid) else {
-            artLog("Now Playing Youku: no active Core Audio output was found")
-            return nil
-        }
-        let app = AXUIElementCreateApplication(pid)
-        _ = AXUIElementSetMessagingTimeout(app, 0.5)
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return nil }
-        let titles = windows.compactMap { window -> String? in
-            var raw: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &raw) == .success,
-                  let text = raw as? String else { return nil }
-            return Self.youkuWindowTitle(text)
-        }
-        // Multiple different video windows are ambiguous; show no guessed item.
-        guard Set(titles).count == 1, let title = titles.first else { return nil }
-        let names = Self.youkuArtworkNames(title)
-        let picture = videoArtworkProvider.image(bundleID: Self.youkuBundleID, titles: names)
-            ?? localYoukuArtwork(title: title)
-        artLog("Now Playing Youku: \(title), \(picture == nil ? "no matching cover" : "cover found")")
-        return Track(bundleID: Self.youkuBundleID, appName: "优酷", title: title, artist: "优酷",
-                     album: "", isPlaying: true, artwork: picture, songID: title, commands: [])
-    }
-
-    private func localYoukuArtwork(title: String) -> NSImage? {
-        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        else { return nil }
-        let directory = support.appendingPathComponent("AudioSync/VideoArtwork/youku", isDirectory: true)
-        for name in Self.youkuArtworkNames(title) {
-            for ext in ["jpg", "jpeg", "png", "webp"] {
-                let url = directory.appendingPathComponent(name).appendingPathExtension(ext)
-                guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-                      let bytes = attributes[.size] as? NSNumber, bytes.intValue <= 10 * 1024 * 1024,
-                      attributes[.type] as? FileAttributeType == .typeRegular else { continue }
-                let modified = attributes[.modificationDate] as? Date
-                if let cached = youkuArtwork, cached.url == url, cached.modified == modified { return cached.image }
-                guard let data = try? Data(contentsOf: url), let image = Self.cover(data) else { continue }
-                youkuArtwork = (url, modified, image)
-                return image
-            }
-        }
-        return nil
-    }
-
     /// The adapter's player when it shows for `source`, with its cover; nil without the adapter or
     /// when it reads nothing (scripts queue).
     private func adapterReading(source: AudioSource) -> Track? {
@@ -958,17 +861,6 @@ final class NowPlayingMonitor {
         let cover = adapterArtwork(for: t)
         t.artwork = cover.image
         t.artPending = cover.pending
-        // The client's own original image, if its cache explicitly names
-        // the current item. Never use an unrelated image or another app's
-        // cache. The standard media interface always has priority.
-        if t.artwork == nil, t.isPlaying {
-            let names = t.bundleID == Self.youkuBundleID ? Self.youkuArtworkNames(t.title) : [t.title]
-            if let image = videoArtworkProvider.image(bundleID: t.bundleID, titles: names) {
-                t.artwork = image
-                t.artPending = false
-                artLog("Now Playing art: \(t.bundleID) matched a named client cache image")
-            }
-        }
         return t
     }
 
