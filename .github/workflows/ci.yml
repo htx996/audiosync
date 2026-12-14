@@ -79,8 +79,9 @@ jobs:
   build-and-test:
     needs: [proven, swift-changes]
     if: ${{ needs.proven.outputs.skip != 'true' && (!cancelled() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/airplay-zh-hans' || startsWith(github.ref, 'refs/heads/integ/') || startsWith(github.ref, 'refs/heads/release/') || needs.swift-changes.outputs.swift == 'true')) }}
-    # Use the newer standard ARM64 image for the fork; keep upstream jobs unchanged.
-    runs-on: ${{ github.repository == 'htx996/audiosync' && github.ref == 'refs/heads/fix/airplay-zh-hans' && 'macos-26' || 'macos-15' }}
+    # Use the separate Intel runner pool for the fork, which has seen repeated
+    # ARM64 runner allocation cancellations. Keep upstream jobs unchanged.
+    runs-on: ${{ github.repository == 'htx996/audiosync' && github.ref == 'refs/heads/fix/airplay-zh-hans' && 'macos-15-intel' || 'macos-15' }}
     env:
       MACOSX_DEPLOYMENT_TARGET: "15.0"
     steps:
@@ -164,11 +165,16 @@ jobs:
               -framework Security -framework CoreFoundation -o "$RUNNER_TEMP/panic-probe-$arch"
           done
           # Status 0 only: a panic that got past the guard aborts.
-          "$RUNNER_TEMP/panic-probe-arm64"
-          if arch -x86_64 /usr/bin/true 2> /dev/null; then
-            arch -x86_64 "$RUNNER_TEMP/panic-probe-x86_64"
+          if [ "$(uname -m)" = arm64 ]; then
+            "$RUNNER_TEMP/panic-probe-arm64"
+            if arch -x86_64 /usr/bin/true 2> /dev/null; then
+              arch -x86_64 "$RUNNER_TEMP/panic-probe-x86_64"
+            else
+              echo "No Rosetta on this runner: the Intel build was linked, not run."
+            fi
           else
-            echo "No Rosetta on this runner: the Intel build was linked, not run."
+            "$RUNNER_TEMP/panic-probe-x86_64"
+            echo "Intel runner: the ARM64 probe was linked and inspected, not executed."
           fi
 
       - name: make-dmg.sh packages a signed bundle into an image that mounts with the app, an Applications link and the README
@@ -265,7 +271,9 @@ jobs:
 
       - name: Fork test DMG - build locally signed app
         if: github.event_name == 'push' && github.repository == 'htx996/audiosync' && github.ref == 'refs/heads/fix/airplay-zh-hans'
-        timeout-minutes: 30
+        timeout-minutes: 45
+        env:
+          AUDIOSYNC_UNIVERSAL: "1"
         run: ./build.sh --no-install
 
       - name: Fork test DMG - verify and package
@@ -275,6 +283,7 @@ jobs:
           test -f .build/app/AudioSync.app/Contents/Resources/zh-Hans.lproj/Localizable.strings
           test "$(plutil -extract LSMinimumSystemVersion raw -o - .build/app/AudioSync.app/Contents/Info.plist)" = 15.0
           Tests/check-app-bundle.sh .build/app/AudioSync.app
+          lipo -verify_arch arm64 x86_64 .build/app/AudioSync.app/Contents/MacOS/AudioSync
           codesign --verify --deep --strict .build/app/AudioSync.app
           ./make-dmg.sh --app .build/app/AudioSync.app --out AudioSync-zh-Hans-test.dmg
           shasum -a 256 AudioSync-zh-Hans-test.dmg > SHA256SUMS.txt

@@ -32,6 +32,7 @@
 # Environment:
 #   AUDIOSYNC_INSTALL_DIR         install there instead of /Applications
 #   AUDIOSYNC_ADHOC=1             sign ad-hoc
+#   AUDIOSYNC_UNIVERSAL=1         build both Mac architectures before signing
 #   CODESIGN_IDENTITY             the signing identity, by its full name
 #   ENTITLEMENTS                  entitlements for the app's signature
 #
@@ -127,6 +128,32 @@ nm -gU "$binary" | grep ' T _asc_version$' >/dev/null \
 # SwiftPM copies the Sparkle package's framework next to the binary.
 sparkle_built="$bin_dir/Sparkle.framework"
 [ -d "$sparkle_built" ] || die "swift build left no $sparkle_built"
+
+# Native builds and tests stay native. For a universal test package, compile
+# the other architecture in an isolated SwiftPM scratch directory, then merge
+# the two unsigned executables before building and signing the app bundle.
+if [ "${AUDIOSYNC_UNIVERSAL:-0}" = 1 ]; then
+  case "$(uname -m)" in
+    arm64) other_arch=x86_64 ;;
+    x86_64) other_arch=arm64 ;;
+    *) die "unsupported host architecture" ;;
+  esac
+  other_args=(-c release --arch "$other_arch" --scratch-path "$ROOT/.build/other-$other_arch")
+  other_dir=$(swift build "${other_args[@]}" --show-bin-path)
+  other_binary="$other_dir/$EXECUTABLE"
+  if [ -f "$other_binary" ] && [ "$CORE_OUT/libaudiosync_core.a" -nt "$other_binary" ]; then
+    rm -f "$other_binary"
+  fi
+  swift build "${other_args[@]}"
+  [ -f "$other_binary" ] || die "swift build left no $other_binary"
+  mkdir -p "$STAGE"
+  universal="$STAGE/$EXECUTABLE-universal"
+  lipo -create "$binary" "$other_binary" -output "$universal"
+  lipo -verify_arch arm64 x86_64 "$universal" || die "universal app binary is missing an architecture"
+  # The pinned Sparkle distribution must support both slices too.
+  lipo -verify_arch arm64 x86_64 "$sparkle_built/Versions/Current/Sparkle" || die "Sparkle is not universal"
+  binary="$universal"
+fi
 otool -L "$binary" | grep '@rpath/Sparkle.framework/' >/dev/null || die "$binary doesn't link Sparkle.framework"
 otool -l "$binary" | grep '@executable_path/../Frameworks' >/dev/null \
   || die "$binary has no @executable_path/../Frameworks rpath (Package.swift's linker settings)"
