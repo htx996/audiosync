@@ -1,5 +1,6 @@
 import CAudioSyncCore
 import Darwin
+import Foundation
 import Synchronization
 
 /// The capture's way into AudioSync's own AirPlay sender: the sender's input
@@ -25,6 +26,9 @@ enum NativeAirPlayTap {
     private static let slot = Atomic<UnsafeMutableRawPointer?>(nil)
     /// Calls that may be using the input they loaded from `slot`.
     private static let users = Atomic<Int>(0)
+    /// Serializes rate requests and publication on control threads only.
+    /// The capture thread never takes this lock.
+    private static let rateLock = NSLock()
     /// The capture rate the last `prepare` gave, as `Double` bits; 0 before one.
     private static let rateBits = Atomic<UInt64>(0)
     /// Frames written with a sample above -60 dBFS, a running total that a
@@ -80,6 +84,8 @@ enum NativeAirPlayTap {
     /// Control thread, at each capture build before its first block: the
     /// capture rate. The input starts its resampler afresh at the next write.
     static func prepare(captureRate: Double) {
+        rateLock.lock()
+        defer { rateLock.unlock() }
         rateBits.store(captureRate.bitPattern, ordering: .sequentiallyConsistent)
         _ = users.wrappingAdd(1, ordering: .sequentiallyConsistent)
         if let raw = slot.load(ordering: .sequentiallyConsistent) {
@@ -99,13 +105,16 @@ enum NativeAirPlayTap {
         _ = users.wrappingSubtract(1, ordering: .sequentiallyConsistent)
     }
 
-    /// Installs `input`, at the capture rate already known if a capture was
-    /// built before. Published first, so a `prepare` running meanwhile either
-    /// finds it or its rate is read here.
+    /// Installs `input`, configured before publication if a capture was
+    /// already built. Serialize with `prepare` so an old rate cannot replace
+    /// a newer one, and a capture write never sees an unconfigured input
+    /// when the rate is already known.
     static func install(_ input: OpaquePointer) {
-        slot.store(UnsafeMutableRawPointer(input), ordering: .sequentiallyConsistent)
+        rateLock.lock()
+        defer { rateLock.unlock() }
         let rate = Double(bitPattern: rateBits.load(ordering: .sequentiallyConsistent))
         if rate > 0 { _ = asc_airplay_input_set_rate(input, rate) }
+        slot.store(UnsafeMutableRawPointer(input), ordering: .sequentiallyConsistent)
     }
 
     /// Takes `input` out of the capture path if it is still installed, and

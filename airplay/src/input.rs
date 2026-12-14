@@ -240,6 +240,11 @@ impl InputWriter {
     }
 
     fn write_with(&mut self, frames: usize, at: Instant, frame: impl Fn(usize) -> u32) -> usize {
+        // Empty writes (including an incomplete stereo frame) carry no audio
+        // and must not move the ring or resolve a held late block.
+        if frames == 0 {
+            return 0;
+        }
         let shared = &*self.shared;
         // The floor first: a restart counts itself before it moves the floor.
         let floor = shared.floor.load(Ordering::Acquire);
@@ -700,6 +705,35 @@ mod tests {
         writer.write_i16(&ramp(941), at);
         writer.write_i16(&[5000i16; 2 * 941], at + Duration::from_millis(2));
 
+        assert_eq!(writer.position(), floor + 392 + 941);
+        reader.cut(floor as i64, &mut out);
+        assert_eq!(out[0], [550, 550]);
+        for packet in 1..4 {
+            reader.cut(
+                (floor + (packet * FRAMES_PER_PACKET) as u64) as i64,
+                &mut out,
+            );
+        }
+        assert_eq!(reader.dropped(), 549);
+    }
+
+    #[test]
+    fn empty_writes_do_not_resolve_a_held_late_block() {
+        let origin = Instant::now();
+        let (mut writer, mut reader) = ring(2 * MIN_INPUT_FRAMES, origin);
+        writer.write_i16(&[1000i16; 2 * 2971], origin);
+        let mut out = [[0, 0]; FRAMES_PER_PACKET];
+        for packet in 0..10 {
+            reader.cut((packet * FRAMES_PER_PACKET) as i64, &mut out);
+        }
+        let floor = reader.floor();
+        let at = origin + Duration::from_millis(100);
+        writer.write_i16(&ramp(941), at);
+        let position = writer.position();
+        assert_eq!(writer.write_f32(&[], at + Duration::from_millis(1)), 0);
+        assert_eq!(writer.write_i16(&[42], at + Duration::from_millis(1)), 0);
+        assert_eq!(writer.position(), position);
+        writer.write_i16(&[5000i16; 2 * 941], at + Duration::from_millis(2));
         assert_eq!(writer.position(), floor + 392 + 941);
         reader.cut(floor as i64, &mut out);
         assert_eq!(out[0], [550, 550]);
