@@ -404,6 +404,9 @@ if scripts/build_core.sh > "$OUT/core.log" 2>&1; then
   SWIFT_OPT=-Onone build logic Tests/logictest.swift "${APP_PARTS[@]}" "${ENGINE_PARTS[@]}" -- "${CORE[@]}"
   echo "logic compile: $((SECONDS - logic_start)) s"
   "$OUT/logic/run" || status=1
+  echo "▶ fork localization regression"
+  SWIFT_OPT=-Onone build localization Tests/localizationtest.swift "${APP_PARTS[@]}" "${ENGINE_PARTS[@]}" -- "${CORE[@]}"
+  "$OUT/localization/run" || status=1
   echo "▶ core (the app's wrappers of the core)"
   build core Tests/coretest.swift "${ENGINE_PARTS[@]}" AudioDevices.swift -- "${CORE[@]}"
   "$OUT/core/run" || status=1

@@ -96,6 +96,9 @@ extension GuideLayout {
     }
 
     private static func isHeading(_ line: String) -> Bool {
+        // Chinese headings do not have uppercase initials. Keep the same
+        // paragraph and illustration layout as the original Guide.
+        if ["AudioSync 使用指南", "快速入门", "更多控制", "校准", "扬声器说明", "通知", "网页遥控", "使用技巧", "音量", "注意事项"].contains(line) { return true }
         guard let last = line.last, !last.isPunctuation else { return false }
         return line.split(separator: " ").allSatisfy { word in
             word.first.map { !$0.isLetter || $0.isUppercase } ?? true

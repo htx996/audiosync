@@ -202,6 +202,9 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .fixedSize()
+                    .onAppear {
+                        if !["system", "zh-Hans", "en"].contains(language) { language = "system" }
+                    }
                 }
                 if language != UIStrings.launchLanguage {
                     Text(t.languageRestart)

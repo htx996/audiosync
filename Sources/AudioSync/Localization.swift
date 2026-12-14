@@ -42,12 +42,17 @@ struct UIStrings {
         guard activeLanguage == "zh-Hans", let path = Bundle.main.path(forResource: "zh-Hans", ofType: "lproj") else { return nil }
         return Bundle(path: path)
     }()
-    var isSimplifiedChinese: Bool { Self.activeLanguage == "zh-Hans" }
+    // Overrides are only used by the localization regression suite; production
+    // always uses the language selected at launch and the shipped resources.
+    var languageOverride: String? = nil
+    var localizationBundleOverride: Bundle? = nil
+    var isSimplifiedChinese: Bool { (languageOverride ?? Self.activeLanguage) == "zh-Hans" }
     private func translated(_ english: @autoclosure () -> String, _ chinese: @autoclosure () -> String) -> String {
         isSimplifiedChinese ? chinese() : english()
     }
     private func localized(_ key: String, _ english: String) -> String {
-        Self.chineseBundle?.localizedString(forKey: key, value: english, table: nil) ?? english
+        guard isSimplifiedChinese else { return english }
+        return (localizationBundleOverride ?? Self.chineseBundle)?.localizedString(forKey: key, value: english, table: nil) ?? english
     }
     var languageTitle: String { localized("languageTitle", "Language") }
     var languageRestart: String { localized("languageRestart", "Quit and reopen AudioSync to apply the language.") }
@@ -307,7 +312,7 @@ struct UIStrings {
     func delayStep(_ delta: Int) -> String { delta < 0 ? "−\(-delta)" : "+\(delta)" }
     /// Opens with the visible text, so Voice Control's "click −100" finds the button.
     func delayStepAccessibility(_ delta: Int) -> String {
-        "\(delayStep(delta)) \(millisecondsUnit), \(delta < 0 ? "decrease" : "increase") delay"
+        translated("\(delayStep(delta)) \(millisecondsUnit), \(delta < 0 ? "decrease" : "increase") delay", "\(delayStep(delta)) \(millisecondsUnit)，\(delta < 0 ? "减小" : "增加")延迟")
     }
 
     // MARK: Microphone calibration (S232)
@@ -704,7 +709,7 @@ struct UIStrings {
     var menuAbout: String { localized("menuAbout", "About AudioSync") }
     var menuCheckForUpdates: String { localized("menuCheckForUpdates", "Check for Updates…") }
     var menuCheckUpdatesAutomatically: String { localized("menuCheckUpdatesAutomatically", "Check for Updates Automatically") }
-    let aboutCopyright = "Copyright © 2026 Yasser Sutojoyo Kusumo"
+    var aboutCopyright: String { translated("Copyright © 2026 Yasser Sutojoyo Kusumo", "版权所有 © 2026 Yasser Sutojoyo Kusumo") }
     var aboutLicense: String { localized("aboutLicense", "Licensed under GPL-3.0-or-later. Comes with no warranty.") }
     var menuServices: String { localized("menuServices", "Services") }
     var menuHide: String { localized("menuHide", "Hide AudioSync") }
@@ -1649,7 +1654,7 @@ struct UIStrings {
     }
     /// The Automation row's players, named as in its title.
     func setupPlayer(_ bundleID: String) -> String {
-        bundleID == NowPlayingMonitor.spotify ? "Spotify" : "Music"
+        bundleID == NowPlayingMonitor.spotify ? "Spotify" : translated("Music", "音乐")
     }
     /// The Automation row's state line, one sentence per player.
     func setupAutomation(_ names: [String], _ verdicts: [AutomationConsent.Verdict]) -> String {
@@ -2036,7 +2041,9 @@ struct UIStrings {
 
     // MARK: Guide
 
-    var helpText: String { """
+    var helpText: String {
+        if isSimplifiedChinese { return helpTextChinese }
+        return """
         AudioSync Guide
         By Yasser Sutojoyo Kusumo
 
@@ -2285,6 +2292,85 @@ struct UIStrings {
         """
     }
 
+    private var helpTextChinese: String {
+        """
+        AudioSync 使用指南
+        作者：Yasser Sutojoyo Kusumo
+
+        AudioSync 将 Mac 的声音（整个系统、单个应用或输入设备）播放到 HomePod/AirPlay、Google Cast 以及连接到此 Mac 的本地扬声器（耳机接口、HDMI、USB-C、蓝牙），并以 Mac 内置扬声器为参考，通过逐个设置延迟使它们同步。
+
+        快速入门
+        1. 打开 AudioSync。主窗口包含全部控制项，菜单栏图标可快速控制串流、音频来源、音量和扬声器。关闭窗口后，AudioSync 仍在菜单栏运行，串流继续。
+        2. 在音频来源中选择全部系统音频、单个应用、多个应用或输入设备。选择多个应用后，可在子菜单勾选应用并选择“\(sourceMixOnly)”或“\(sourceMixAllExcept)”。AudioSync 会记住上次的应用组合。请保持 macOS 的音频输出为本地设备，不要在控制中心或播放器中选择 HomePod；AudioSync 会自行串流至 AirPlay。
+        3. 使用 AirPlay 时，在家庭 App 中检查 HomePod 的访问权限：家庭设置 → 扬声器与电视 → 允许扬声器与电视访问 → 同一网络中的任何人。
+        4. 扬声器按此 Mac（内置扬声器及耳机接口）、分区、已连接的扬声器排列。AirPlay、Google Cast、蓝牙、USB、HDMI 等输出均按名称显示，图标表示设备类型，播放时图标着色。
+        5. 点击扬声器圆形图标开始串流，再次点击关闭。关闭总串流开关会保留所选扬声器，图标显示轮廓；重新开启串流或点击任一扬声器即可继续播放。
+
+        更多控制
+        - 同步：Mac 内置扬声器为零延迟参考。每个其他本地扬声器的延迟均相对于它设置，始终生效。点击延迟数值可调整，也可使用麦克风测量。正值使扬声器稍后播放；负值用于已经滞后的设备（如蓝牙）。开启 AirPlay 扬声器时，本地扬声器也会自动等待它。已连接的扬声器下的 AirPlay 延迟仅为额外增加的延迟。
+        - 分区：开启需要的扬声器后，在齿轮菜单中选择从已开启的扬声器新建分区，或按 Command-N。每个扬声器只能属于一个分区。它会显示在分区内，并在此 Mac 或已连接的扬声器中保留简略行。简略行的圆形按钮单独控制该扬声器，分区名称按钮可前往分区。点击分区图标可同时开关其扬声器，点击标题其他区域可展开或折叠。每个分区有独立音量。在分区中选择仅此扬声器，其他扬声器将关闭但仍保留在分区内。经常使用的组合可另存为预设。通过右键菜单或 ⋯ 按钮移动扬声器到分区或将其移除。双击分区名称可重命名，也可通过菜单重命名或删除；删除分区会恢复各扬声器的完整行。
+        - 预设：开启所需扬声器并设置各自音量、分区音量、主音量和均衡器曲线，再展开预设并选择另存为预设。延迟和前置增益不会保存。点击主窗口或菜单栏中的预设即可恢复，也可以按 Control-Command-1 至 9（窗口菜单中也可选择）。最后选择的预设名称会保留至选择另一个或删除。已隐藏扬声器不会保存在预设中，恢复预设也不会取消隐藏。通过 ⋯ 按钮重命名、更新或删除。
+        - 自动连接：右键点击扬声器或使用 ⋯ 按钮，开启可用时自动连接。设备出现时 AudioSync 会开启它；启动时仅在存在这类扬声器时开始串流。
+        - 重命名：双击名称或通过右键菜单、⋯ 按钮选择重命名，输入名称并按回车键。留空恢复设备原名。重命名后，提示信息仍显示原设备名称。
+        - 隐藏：通过右键菜单或 ⋯ 按钮隐藏不使用的扬声器，正在播放的扬声器会先关闭。在设置的已隐藏扬声器列表中可取消隐藏，恢复之前的音量和延迟，但保持关闭。
+        - 均衡器：点击主窗口的均衡器，可使用 10 段均衡器、前置增益、内置曲线及自定义保存曲线。它同时影响所有扬声器，也可按 Option-Command-E 打开。
+        - 正在播放：Spotify 或音乐 App 打开且有曲目时，主窗口显示曲目信息、上一首、播放/暂停、下一首，以及应用支持的随机和循环控制。带屏幕的 AirPlay 设备也显示曲名及封面。其他应用的系统级正在播放信息受 macOS 限制。macOS 会分别请求 Spotify 和音乐的自动化权限。使用输入设备为来源时不会显示曲目。
+        - 虚拟设备：回环驱动、会议应用和聚合设备通常隐藏，除非已使用。在设置中开启显示虚拟设备可查看全部。通过齿轮菜单刷新设备或按 Command-R，可重新读取输入和输出。
+        - 登录时启动：在设置中启用（AudioSync 菜单或齿轮菜单均可打开设置）。登录时窗口不会打开，点击程序坞图标可恢复窗口。
+        - 外观：在设置中选择跟随系统、浅色或深色。\(guideUpdatesLine)
+        - 当音频来源应用退出时，AudioSync 将切换为全部系统音频并继续播放。
+
+        校准
+        麦克风可测量延迟。请将麦克风放在聆听位置并保持房间安静。每次测量以内置扬声器为参考，因此串流、内置扬声器和待测扬声器必须开启。macOS 会请求麦克风权限；若未授权，AudioSync 会提示并提供打开麦克风设置的按钮。
+
+        测量单个本地扬声器时，点击其延迟数值，再选择“\(calibrateWithMicrophone)”。AudioSync 淡出音乐，在内置扬声器及目标扬声器上依次播放短而轻的扫频音，按差值设置延迟后淡入音乐。取消会停止并保留原延迟。耳机和虚拟输出不提供此按钮，界面会说明原因。
+
+        左栏的“\(calibrateAll)”测量所有已开启的扬声器，包括 AirPlay 和 Google Cast。AudioSync 淡出音乐，在内置扬声器及其他扬声器上依次播放扫频音，每个测量两次后恢复音乐。尚未设置偏移的 Google Cast 扬声器可能需要一分钟。结果显示当前延迟、新延迟和误差范围（例如 +50 ms ± 3 ms）。AirPlay 扬声器共用一个延迟，取各值的中间值。点击“\(calibrateAllApply)”前不会改变延迟，应用后可用“\(calibrateAllUndo)”恢复。应用前可选择“\(measureAgain)”重新测量单个扬声器。如果测量期间扬声器、来源或延迟改变，校准会停止且不更改延迟。
+
+        校准一个分区时，右键点击分区或使用 ⋯ 按钮，选择“\(calibrateZoneItem)”。仅测量该分区已开启的扬声器，其他分区在测量期间保持安静且保留原延迟。
+
+        耳机、头戴式耳机、入耳式耳机及虚拟输出默认排除，因为麦克风无法听到它们，延迟需手动设置。若此类设备实际通过房间里的扬声器播放（如误报为耳机的扬声器或连接实体扬声器的虚拟输出），可在校准窗口点击“\(includeAnyway)”，设置仅在窗口关闭前有效。蓝牙扬声器可参加；仅名称表示耳机、入耳式耳机或 AirPods 的蓝牙设备被视为耳机。Mac 接入耳机时内置扬声器无声，请拔下耳机后再校准。
+
+        未清晰测量的行会显示原因并保留原延迟：麦克风可能几乎听不到扬声器、过载、听到与扫频音一样响的回声，或两次测量差异过大。请调整扬声器音量、移动麦克风或降低环境噪声，再点击“\(measureAgain)”。单个扬声器的校准也会显示原因并保留原延迟，可再次选择“\(calibrateWithMicrophone)”重试。
+
+        扬声器说明
+        - 需要配对码：扬声器需要配对码或密码。只有手动开启扬声器时才会请求输入；自动连接或启动时会保持关闭并显示通知。
+        - Apple TV 或通过 AirPlay 2 连接的扬声器通常只需输入一次屏幕上的配对码；在扬声器菜单中忘记配对可删除记录。每次启动 AudioSync 时，密码只询问一次。配对码无效时会再次询问，取消则关闭扬声器，重新开启即可重试。播放开始后若密码被拒绝，扬声器会关闭并显示通知。
+        - 每次连接都需要配对码：自动连接及启动时保持关闭，每次手动开启时均提示输入配对码。
+
+        AirPlay
+        AudioSync 自行向 AirPlay 扬声器发送音频。如果发送器因内部错误停止，已连接的扬声器区域会显示提示及重试按钮。
+        AudioSync 支持 AirPlay 2 扬声器、立体声组合及家庭影院组。同时支持 AirPlay 1 和 2 的设备优先使用 AirPlay 2；如果之前使用 AirPlay 1 配对或 AirPlay 2 无法连接，则使用 AirPlay 1，行中显示 AirPlay。立体声组合或家庭影院组显示为单行，说明中列出成员。
+
+        Google Cast
+        本地与 AirPlay 扬声器在设置延迟后保持同步。Google Cast 无法自动同步，每个设备的偏移需要听感调整：点击延迟数值，若 Cast 扬声器滞后则提高偏移使其他扬声器等待更久，若提前则降低。AudioSync 会记住设备的偏移。一次只播放一个 Google Cast 扬声器；Google Home 中建立的群组视为一个扬声器，共用音量及偏移，报告成员后在说明中显示各扬声器，成员仍有各自的行。播放时，音量下的重新同步会短暂中断并重启串流以恢复偏移。若设备未出现，点击列表下的“\(castAddByAddress)”并输入 IP 地址或主机名。
+
+        通知
+        扬声器被关闭或音频来源退出等情况需要关注时，通知会显示在窗口和菜单栏面板顶部，菜单栏图标旁显示圆点。可同时保留多条通知，点击 × 关闭单条或选择全部关闭；许多通知在原因消失后自动清除。
+
+        网页遥控
+        在齿轮或窗口菜单中选择网页遥控并开启。使用同一网络中的手机控制每个扬声器的开关、音量和延迟、主音量、音频来源或应用组合、分区的开关和音量及预设；网页也显示正在播放的信息。
+        手机打开显示的地址或扫描二维码，在输入配对码前先将网页添加至主屏幕，再通过新图标打开并配对：iPhone 在 Safari 中完成的配对不会转移至主屏幕应用。窗口提供 iPhone 和 Android 的操作步骤。每个配对码仅能使用一次，有效期 10 分钟，可生成新配对码。网页使用明文 HTTP，仅建议在家庭网络使用。忘记所有遥控设备会解除所有手机配对，即使遥控关闭也可执行。若其他应用已占用端口，窗口会提示并允许更换端口。
+
+        使用技巧
+        - 先用一个 AirPlay 和一个本地扬声器调试。
+        - 选用鼓声、拍手或人声等起音明显的曲目，便于听出偏移。
+        - 先对齐内置扬声器与 HomePod：Mac 先响、HomePod 后响时提高 AirPlay 延迟；HomePod 先响时降低延迟。
+        - 再逐个添加其他本地扬声器，以内置扬声器为参考进行调整。
+        - 蓝牙扬声器及耳机自带延迟，通常需要小于 0 的延迟。
+        - 蓝牙耳机的通话麦克风传输通话音频，因此不会作为来源提供。
+
+        音量
+        本地扬声器的滑块遵循人耳响度曲线，半程约为 −18 dB。AirPlay 使用其自身音量标度。Google Cast 滑块设置设备自身音量，主音量像其他扬声器一样对它进行缩放。静音按钮直接静音设备。
+        若开启的本地扬声器在 macOS 中音量过低或静音，滑块下会显示提示及修复按钮。AudioSync 仅在点击该按钮（校准窗口也提供）或拖动内置扬声器的系统音量滑块时修改 macOS 音量。开启本地输出时恢复其上次播放的 macOS 音量，停止输出后恢复原音量。内置扬声器行的系统数值（如系统 60%）可打开 macOS 音量滑块。
+
+        注意事项
+        - AudioSync 的 AirPlay 发送器保持各 AirPlay 扬声器同步，因此无需单独设置延迟。
+        - AirPlay 在设备所需延迟之外最多增加 0.4 秒：开始时有 0.1 秒，其余仅在丢包时增加。增加后会为该扬声器保留，重新连接时从该值开始，直到 AudioSync 退出。
+        - AudioSync 会保存音频来源、每个扬声器的开关、延迟、音量和名称、隐藏设备、分区和均衡器，并在下次启动时恢复。
+        """
+    }
+
     /// Each Guide illustration goes just before the line that starts with this text.
     func guideArtAnchor(_ art: GuideArt) -> String {
         switch art {
@@ -2308,6 +2394,7 @@ struct UIStrings {
 
     private var guideUpdatesLine: String {
         guard updatesOn else { return "" }
+        if isSimplifiedChinese { return "\n- 更新：在 AudioSync 菜单中选择 \(menuCheckForUpdates) 查找新版本。AudioSync 会询问是否允许每日自动检查，设置中的 \(menuCheckUpdatesAutomatically) 可控制此功能。发现新版时会显示安装更新、稍后提醒和跳过此版本选项，点击安装更新前不会下载。" }
         return "\n- Updates: choose \(menuCheckForUpdates) in the AudioSync menu to\n  look for a newer version."
             + " AudioSync asks once whether it may also look\n  by itself, about once a day;"
             + " \(menuCheckUpdatesAutomatically) in\n  Settings turns that on or off."
