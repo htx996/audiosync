@@ -1,8 +1,8 @@
 name: Fork macOS test DMG
 
 on:
-  push:
-    branches: [fix/airplay-zh-hans]
+  # Push builds now package the DMG in ci.yml on the same macOS runner.
+  # Keep this standalone workflow as a manually invoked fallback.
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: fork-macos-test.yml-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -37,7 +37,7 @@ jobs:
         run: |
           test -f .build/app/AudioSync.app/Contents/Resources/zh-Hans.lproj/Localizable.strings
           codesign --verify --deep --strict .build/app/AudioSync.app
-          ./make-dmg.sh --app .build/app/AudioSync.app --out AudioSync-zh-Hans-test.dmg
+          ./make-dmg.sh --plain --app .build/app/AudioSync.app --out AudioSync-zh-Hans-test.dmg
           shasum -a 256 AudioSync-zh-Hans-test.dmg > SHA256SUMS.txt
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         with:
