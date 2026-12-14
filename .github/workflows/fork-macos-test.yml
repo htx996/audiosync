@@ -1,13 +1,14 @@
 name: Fork macOS test DMG
 
 on:
-  # Push builds now package the DMG in ci.yml on the same macOS runner.
-  # Keep this standalone workflow as a manually invoked fallback.
+  push:
+    branches: [fix/airplay-zh-hans]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Serialize packaging on this branch; newer pushes must not cancel the active job.
 concurrency:
   group: fork-macos-test.yml-${{ github.ref }}
   cancel-in-progress: false
@@ -17,7 +18,7 @@ jobs:
     runs-on: macos-15
     env:
       MACOSX_DEPLOYMENT_TARGET: "15.0"
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -33,8 +34,14 @@ jobs:
           plutil -lint Localizations/zh-Hans.lproj/InfoPlist.strings
       - name: AirPlay regression tests
         run: cargo test --locked --manifest-path airplay/Cargo.toml
+      - name: Install the pinned shellcheck (Tests/run-tests.sh requires it)
+        run: |
+          scripts/shellcheck.sh --install "$RUNNER_TEMP/shellcheck"
+          echo "$RUNNER_TEMP/shellcheck" >> "$GITHUB_PATH"
       - name: Build locally signed test app
         run: ./build.sh --no-install
+      - name: App logic, localization and core regression tests
+        run: Tests/run-tests.sh
       - name: Verify and package
         run: |
           test -f .build/app/AudioSync.app/Contents/Resources/zh-Hans.lproj/Localizable.strings

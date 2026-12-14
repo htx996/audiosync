@@ -46,8 +46,8 @@ jobs:
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
 
   swift-changes:
-    # The fork test branch always builds and packages; other feature branches
-    # run macOS only for changes to the Swift app.
+    # Feature branches run macOS CI only for changes to the Swift app.
+    # The fork's independent DMG workflow handles automatic packaging.
     needs: proven
     if: needs.proven.outputs.skip != 'true'
     runs-on: ubuntu-latest
@@ -78,7 +78,7 @@ jobs:
 
   build-and-test:
     needs: [proven, swift-changes]
-    if: ${{ needs.proven.outputs.skip != 'true' && (!cancelled() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/airplay-zh-hans' || startsWith(github.ref, 'refs/heads/integ/') || startsWith(github.ref, 'refs/heads/release/') || needs.swift-changes.outputs.swift == 'true')) }}
+    if: ${{ needs.proven.outputs.skip != 'true' && (!cancelled() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/integ/') || startsWith(github.ref, 'refs/heads/release/') || needs.swift-changes.outputs.swift == 'true')) }}
     runs-on: macos-15
     env:
       MACOSX_DEPLOYMENT_TARGET: "15.0"
@@ -253,41 +253,6 @@ jobs:
 
       - name: Whitespace / conflict markers (whole tree)
         run: git diff --check "$(git hash-object -t tree /dev/null)" HEAD
-
-      # Reuse this macOS runner instead of queuing a second one for the fork.
-      - name: Fork test DMG - validate localization and AirPlay
-        if: github.event_name == 'push' && github.repository == 'htx996/audiosync' && github.ref == 'refs/heads/fix/airplay-zh-hans'
-        run: |
-          plutil -lint Localizations/zh-Hans.lproj/Localizable.strings
-          plutil -lint Localizations/zh-Hans.lproj/InfoPlist.strings
-          cargo test --locked --manifest-path airplay/Cargo.toml
-
-      - name: Fork test DMG - build locally signed app
-        if: github.event_name == 'push' && github.repository == 'htx996/audiosync' && github.ref == 'refs/heads/fix/airplay-zh-hans'
-        timeout-minutes: 30
-        run: ./build.sh --no-install
-
-      - name: Fork test DMG - verify and package
-        if: github.event_name == 'push' && github.repository == 'htx996/audiosync' && github.ref == 'refs/heads/fix/airplay-zh-hans'
-        timeout-minutes: 10
-        run: |
-          test -f .build/app/AudioSync.app/Contents/Resources/zh-Hans.lproj/Localizable.strings
-          test "$(plutil -extract LSMinimumSystemVersion raw -o - .build/app/AudioSync.app/Contents/Info.plist)" = 15.0
-          Tests/check-app-bundle.sh .build/app/AudioSync.app
-          codesign --verify --deep --strict .build/app/AudioSync.app
-          ./make-dmg.sh --app .build/app/AudioSync.app --out AudioSync-zh-Hans-test.dmg
-          shasum -a 256 AudioSync-zh-Hans-test.dmg > SHA256SUMS.txt
-          shasum -a 256 -c SHA256SUMS.txt
-
-      - name: Upload verified fork test DMG
-        if: github.event_name == 'push' && github.repository == 'htx996/audiosync' && github.ref == 'refs/heads/fix/airplay-zh-hans'
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
-        with:
-          name: AudioSync-zh-Hans-test-macOS
-          path: |
-            AudioSync-zh-Hans-test.dmg
-            SHA256SUMS.txt
-          if-no-files-found: error
 
   app-bundle:
     # build.sh end to end, without touching /Applications or quitting anything:
