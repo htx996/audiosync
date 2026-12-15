@@ -30,9 +30,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Publish only a tested commit that is already included in this main push.
+          # Tag this default-branch release commit, not a historical workflow revision.
+          # The DMG's build source is recorded separately; reject any application or
+          # build configuration difference between that source and the release tag.
           gh api "repos/$GH_REPO/compare/$SOURCE_SHA...${GITHUB_SHA}" |
-            jq -e '.status == "identical" or .status == "ahead"' >/dev/null
+            jq -e '(.status == "identical" or .status == "ahead") and ((.files | map(.filename)) == [".github/workflows/publish-macos-release.yml"])' >/dev/null
+          gh api "repos/$GH_REPO" |
+            jq -e '.default_branch == "main"' >/dev/null
+          gh api "repos/$GH_REPO/git/ref/heads/main" |
+            jq -e --arg sha "$GITHUB_SHA" '.object.sha == $sha' >/dev/null
           gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" |
             jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .head_branch == "main" and .run_attempt == 10 and .status == "completed" and .conclusion == "success" and .path == ".github/workflows/fork-macos-test.yml"' >/dev/null
           gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN/attempts/10/jobs" |
@@ -57,8 +63,8 @@ jobs:
           test -s SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           gh release create "$TAG" AudioSync-zh-Hans-test.dmg SHA256SUMS.txt \
-            --target "$SOURCE_SHA" \
+            --target "$GITHUB_SHA" \
             --prerelease \
             --title "AudioSync macOS 中文测试版 (77634ed)" \
-            --notes "基于 main 的 77634ed 提交，第 10 次独立 macOS DMG 构建 12 个步骤全部通过。包含此前简体中文本地化、语言切换、AirPlay 采样率与零帧修复，以及 HomePod PTP/NTP 和模拟电视延迟测试修正。AirPlay 回归、三星遥控测试、应用逻辑、本地化、签名、macOS 15 兼容性及 SHA256 校验均通过；Windows 和 Linux AirPlay 测试通过，其他独立 macOS CI 任务尚未重新验证。Apple Silicon，macOS 15+；本地签名测试版，未声明 Apple 公证，仍需实机验证。构建来源：https://github.com/htx996/audiosync/actions/runs/49454459230"
+            --notes "DMG 实际构建提交：$SOURCE_SHA。Release 标签指向发布提交：$GITHUB_SHA；两者仅发布工作流不同，应用源码和打包配置完全一致。基于 main 的 77634ed 提交，第 10 次独立 macOS DMG 构建 12 个步骤全部通过。包含此前简体中文本地化、语言切换、AirPlay 采样率与零帧修复，以及 HomePod PTP/NTP 和模拟电视延迟测试修正。AirPlay 回归、三星遥控测试、应用逻辑、本地化、签名、macOS 15 兼容性及 SHA256 校验均通过；Windows 和 Linux AirPlay 测试通过，其他独立 macOS CI 任务尚未重新验证。Apple Silicon，macOS 15+；本地签名测试版，未声明 Apple 公证，仍需实机验证。构建来源：https://github.com/htx996/audiosync/actions/runs/49454459230"
           gh release view "$TAG" --json url,isPrerelease,assets
