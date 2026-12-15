@@ -41,12 +41,24 @@ fn plain_tv() -> common::ap2::FakeAp2 {
 }
 
 fn device(server: &Ap2Server) -> Device {
+    // The plain fake's /info does not advertise PTP. Its traced TXT does,
+    // which lets the sender choose PTP whenever the host can bind its ports.
+    // These tests measure Lf from NTP sync packets (P93), not PTP time
+    // announces (P166). Keep the traced features except for bit 41 so the
+    // advertised timing capability agrees with the fake's /info on every OS.
+    let features = television::TRACED_FEATURES & !(television::FEATURE_PTP_HIGH << 32);
+    let mut txt = television::txt(Pin::None, television::DEVICE_ID);
+    for (key, value) in &mut txt {
+        if *key == "features" {
+            *value = format!("{:#x},{:#x}", features & 0xFFFF_FFFF, features >> 32);
+        }
+    }
     let record = ServiceRecord {
         kind: ServiceKind::AirPlay,
         instance: "AudioSync Test TV".to_owned(),
         host: format!("{}.local", television::HOST_LABEL),
         port: server.address.port(),
-        txt: television::txt(Pin::None, television::DEVICE_ID)
+        txt: txt
             .into_iter()
             .map(|(key, value)| format!("{key}={value}").into_bytes())
             .collect(),
@@ -156,6 +168,26 @@ fn fake_tv_stream_setup_asks_the_lf_in_use_when_it_is_below_the_capture_minimum(
     }
 }
 
+/// Check that every negotiated session uses the timing measured by these tests.
+fn assert_ntp_sessions(server: &Ap2Server) {
+    let fake = server.fake();
+    let timings: Vec<_> = fake
+        .requests
+        .iter()
+        .filter(|(request, _)| request_key(request) == "SETUP session")
+        .map(|(request, _)| {
+            read_dict(&request.body)
+                .and_then(|body| body.get("timingProtocol").cloned())
+                .and_then(plist::Value::into_string)
+                .expect("a timing protocol in session SETUP")
+        })
+        .collect();
+    assert!(
+        !timings.is_empty() && timings.iter().all(|timing| timing == "NTP"),
+        "{timings:?}"
+    );
+}
+
 /// Every datagram reaching `socket` for `span`, with its arrival time.
 fn read_for(socket: &UdpSocket, span: Duration) -> Vec<(Instant, Vec<u8>)> {
     socket
@@ -214,6 +246,7 @@ fn fake_tv_a_burst_of_resend_requests_leaves_lf_at_a_tenth_of_a_second() {
     let playing = events.wait_state(&sender, &key, 1, LONG, |s| *s == SpeakerState::Playing);
     assert!(playing.is_some(), "{:?}", events.of(&key));
 
+    assert_ntp_sessions(&server);
     let before = read_for(&data, Duration::from_secs(2));
     let flushes = || {
         server
@@ -462,6 +495,7 @@ fn fake_tv_a_rate_step_holds_and_the_audio_runs_whole_across_a_pause_and_off_and
         .add_speaker(tv, SpeakerOptions::new(Volume::Db(-20.0)));
     let count = |from: Instant| between(&audio, from, Instant::now() + LONG).len();
     assert!(host.run_until(LONG, || count(started) >= 100), "no audio");
+    assert_ntp_sessions(&server);
     let lf = stated(&between(&controls, started, Instant::now()));
     assert_eq!(lf.last(), Some(&UNREPORTED_LF), "{lf:?}");
 
@@ -512,6 +546,7 @@ fn fake_tv_a_rate_step_holds_and_the_audio_runs_whole_across_a_pause_and_off_and
         "no audio again"
     );
     host.run(Duration::from_secs(4));
+    assert_ntp_sessions(&server);
     let end = Instant::now();
     let shk_again = stream_key(&server.fake()).expect("shk");
     stop.store(true, Ordering::Relaxed);
