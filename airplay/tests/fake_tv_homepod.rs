@@ -11,7 +11,7 @@ mod dump;
 mod television;
 
 use std::fs;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use std::path::Path;
 use std::time::Duration;
 
@@ -20,13 +20,13 @@ use audiosync_airplay::discovery::{
 };
 use audiosync_airplay::homekit::{PairSetup, SetupStep};
 use audiosync_airplay::rtsp::{Message, Parser, Response};
-use audiosync_airplay::sender::{Sender, SenderConfig, SpeakerOptions, SpeakerState};
+use audiosync_airplay::sender::{PtpPorts, Sender, SenderConfig, SpeakerOptions, SpeakerState};
 use audiosync_airplay::volume::Volume;
 
 use common::ap2::{Ap2Server, FakeAp2, read_dict};
 use common::atv::TestEntropy;
 use common::hap::{tlv, untlv};
-use common::net::{Events, HostAudio, serial};
+use common::net::{Events, HostAudio, free_ptp_ports, ptp_bind_v4, serial};
 use dump::Dump;
 use television::{HOMEPOD_MODEL, Pin};
 
@@ -59,7 +59,16 @@ fn file_ending(dir: &Path, suffix: &str) -> Option<String> {
 }
 
 #[test]
-fn a_session_against_the_homepod_profile_dumps_its_stream_setup() {
+fn a_ptp_session_against_the_homepod_profile_dumps_its_stream_setup() {
+    check_homepod_stream_dump(true);
+}
+
+#[test]
+fn an_ntp_session_against_the_homepod_profile_dumps_its_stream_setup() {
+    check_homepod_stream_dump(false);
+}
+
+fn check_homepod_stream_dump(ptp: bool) {
     let _serial = serial();
     let fake = television::homepod(
         television::HOMEPOD_NAME,
@@ -74,9 +83,28 @@ fn a_session_against_the_homepod_profile_dumps_its_stream_setup() {
         Some(HOMEPOD_MODEL)
     );
     let server = Ap2Server::start(fake);
+
+    // Use unprivileged test ports on every OS. Occupying the event port
+    // explicitly exercises NTP fallback rather than relying on the host's
+    // permission to bind the real PTP ports (319 and 320).
+    let ptp_ports = free_ptp_ports();
+    let _occupied = if ptp {
+        None
+    } else {
+        Some(UdpSocket::bind((ptp_bind_v4(), ptp_ports.event)).expect("occupy the PTP port"))
+    };
+    // The fake has no PTP listener: absorb outgoing packets on loopback.
+    let sink = || UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a loopback PTP port");
+    let sinks = [sink(), sink()];
+    let port = |socket: &UdpSocket| socket.local_addr().expect("its address").port();
     let (sender, writer) = Sender::start(SenderConfig {
         airplay2: true,
         airplay2_device_id: Some([0x10, 0x20, 0x30, 0x40, 0x50, 0x61]),
+        ptp_ports,
+        ptp_receiver_ports: PtpPorts {
+            event: port(&sinks[0]),
+            general: port(&sinks[1]),
+        },
         ..SenderConfig::default()
     })
     .expect("the sender starts");
@@ -91,7 +119,7 @@ fn a_session_against_the_homepod_profile_dumps_its_stream_setup() {
 
     // Per process: parallel copies of this test binary share CARGO_TARGET_TMPDIR.
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("fake_tv_homepod_dump-{}", std::process::id()));
+        .join(format!("fake_tv_homepod_dump-{}-{ptp}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     let mut dump = Dump::create(&dir).expect("the dump directory");
     let mut lines = Vec::new();
@@ -110,6 +138,8 @@ fn a_session_against_the_homepod_profile_dumps_its_stream_setup() {
         "<key>ct</key>",
         "<key>spf</key>",
         "<key>sr</key>",
+        "<key>latencyMin</key>",
+        "<key>latencyMax</key>",
     ] {
         assert!(stream.contains(key), "{key} missing:\n{stream}");
     }
@@ -118,7 +148,21 @@ fn a_session_against_the_homepod_profile_dumps_its_stream_setup() {
         .find(|line| line.starts_with("dump: stream SETUP"))
         .expect("a stream SETUP line");
     assert!(summary.contains("type 96 realtime"), "{summary}");
-    assert!(summary.contains("timing NTP"), "{summary}");
+    // SETPEERS updates the dump's timing text before stream SETUP under PTP.
+    // Check the negotiated protocol in the session SETUP line, and the
+    // corresponding stream summary, rather than requiring NTP on every OS.
+    let timing = if ptp { "PTP" } else { "NTP" };
+    let session = lines
+        .iter()
+        .find(|line| line.starts_with("dump: session SETUP"))
+        .expect("a session SETUP line");
+    assert!(session.contains(&format!("timing {timing} peers")), "{session}");
+    if ptp {
+        assert!(summary.contains("timing peers ["), "{summary}");
+        assert!(summary.contains("127.0.0.1"), "{summary}");
+    } else {
+        assert!(summary.contains("timing NTP"), "{summary}");
+    }
     let _ = fs::remove_dir_all(&dir);
 }
 
