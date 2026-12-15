@@ -156,7 +156,10 @@ fn check_homepod_stream_dump(ptp: bool) {
         .iter()
         .find(|line| line.starts_with("dump: session SETUP"))
         .expect("a session SETUP line");
-    assert!(session.contains(&format!("timing {timing} peers")), "{session}");
+    assert!(
+        session.contains(&format!("timing {timing} peers")),
+        "{session}"
+    );
     if ptp {
         assert!(summary.contains("timing peers ["), "{summary}");
         assert!(summary.contains("127.0.0.1"), "{summary}");
