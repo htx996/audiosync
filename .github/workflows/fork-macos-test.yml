@@ -2,19 +2,20 @@ name: Fork macOS test DMG
 
 on:
   push:
-    branches: [fix/airplay-zh-hans]
+    branches: [main, fix/airplay-zh-hans]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Serialize packaging on this branch; newer pushes must not cancel the active job.
+# Serialize packaging per branch; newer pushes must not cancel the active job.
 concurrency:
   group: fork-macos-test.yml-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
+    if: github.repository == 'htx996/audiosync'
     runs-on: macos-15
     env:
       MACOSX_DEPLOYMENT_TARGET: "15.0"
