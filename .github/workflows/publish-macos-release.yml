@@ -21,11 +21,10 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: htx996/audiosync
-      SOURCE_SHA: 1bb13d69f6d1ca41b03c3003c248fdac0ab8245a
-      BUILD_RUN: '49322039855'
-      CI_RUN: '49322039693'
-      ARTIFACT_ID: '16836625002'
-      TAG: macos-test-1bb13d6
+      SOURCE_SHA: 77634ed8a963f630a3315f4a82dec50c14248f44
+      BUILD_RUN: '49454459230'
+      ARTIFACT_ID: '16847383680'
+      TAG: macos-test-77634ed
     steps:
       - name: Verify source runs and publish existing package
         shell: bash
@@ -34,10 +33,10 @@ jobs:
           # Publish only a tested commit that is already included in this main push.
           gh api "repos/$GH_REPO/compare/$SOURCE_SHA...${GITHUB_SHA}" |
             jq -e '.status == "identical" or .status == "ahead"' >/dev/null
-          for run in "$BUILD_RUN" "$CI_RUN"; do
-            gh run view "$run" --json headSha,headBranch,status,conclusion |
-              jq -e --arg sha "$SOURCE_SHA" '.headSha == $sha and .headBranch == "fix/airplay-zh-hans" and .status == "completed" and .conclusion == "success"' >/dev/null
-          done
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" |
+            jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .head_branch == "main" and .run_attempt == 10 and .status == "completed" and .conclusion == "success" and .path == ".github/workflows/fork-macos-test.yml"' >/dev/null
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN/attempts/10/jobs" |
+            jq -e 'any(.jobs[]; .name == "build" and .conclusion == "success" and ([.steps[] | select(.conclusion == "success") | .name] | (index("AirPlay regression tests") != null and index("App logic, localization and core regression tests") != null and index("Verify and package") != null)))' >/dev/null
           gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID" |
             jq -e --arg sha "$SOURCE_SHA" --argjson run "$BUILD_RUN" '.expired == false and .name == "AudioSync-zh-Hans-test-macOS" and .workflow_run.id == $run and .workflow_run.head_sha == $sha' >/dev/null
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -50,13 +49,16 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/release"
           cd "$RUNNER_TEMP/release"
-          gh run download "$BUILD_RUN" --name AudioSync-zh-Hans-test-macOS --dir .
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          printf '%s  %s\n' '96a8e03287865a769324927bb689419f8792cb9085af267276ce82b281db639c' artifact.zip | sha256sum -c -
+          unzip -q artifact.zip
+          rm artifact.zip
           test -s AudioSync-zh-Hans-test.dmg
           test -s SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           gh release create "$TAG" AudioSync-zh-Hans-test.dmg SHA256SUMS.txt \
             --target "$SOURCE_SHA" \
             --prerelease \
-            --title "AudioSync macOS 中文测试版 (1bb13d6)" \
-            --notes "基于已合并至 main 的 1bb13d6 源码构建。开发分支 8 项工作流全部通过；22 项语言回归测试、AirPlay 回归测试、应用签名和 macOS 15 二进制兼容性检查通过。完善简体中文及语言切换、修复采样率配置并发与零帧写入、恢复原版 DMG 布局生成机制；保留封面、音量联动及卸载功能。Apple Silicon，macOS 15+。本地签名测试版，未声明 Apple 公证；实际播放稳定性及安装表现仍需实机验证。SHA256SUMS.txt 用于校验。构建来源：https://github.com/htx996/audiosync/actions/runs/49322039855"
+            --title "AudioSync macOS 中文测试版 (77634ed)" \
+            --notes "基于 main 的 77634ed 提交，第 10 次独立 macOS DMG 构建 12 个步骤全部通过。包含此前简体中文本地化、语言切换、AirPlay 采样率与零帧修复，以及 HomePod PTP/NTP 和模拟电视延迟测试修正。AirPlay 回归、三星遥控测试、应用逻辑、本地化、签名、macOS 15 兼容性及 SHA256 校验均通过；Windows 和 Linux AirPlay 测试通过，其他独立 macOS CI 任务尚未重新验证。Apple Silicon，macOS 15+；本地签名测试版，未声明 Apple 公证，仍需实机验证。构建来源：https://github.com/htx996/audiosync/actions/runs/49454459230"
           gh release view "$TAG" --json url,isPrerelease,assets
